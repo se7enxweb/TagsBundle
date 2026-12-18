@@ -32,7 +32,7 @@
         "doctrine/collections": "^2.4 || ^3.0"
     },
     "replace": {
-        "netgen/tagsbundle": "*"
+        "netgen/tagsbundle": "self.version"
     },
     "require-dev": {
         "netgen/coding-standard": "^1.0",
@@ -63,5 +63,10 @@
     },
     "config": {
         "allow-plugins": false
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-ibexa6": "7.0.x-dev"
+        }
     }
 }
