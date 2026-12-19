@@ -1011,7 +1011,7 @@ final class DoctrineDatabase extends Gateway
             'eztags',
             'eztags_keyword',
             'eztags_keyword',
-            $query->expr()->and(
+            (string) $query->expr()->and(
                 // eztags_keyword.locale is also part of the PK but can't be
                 // easily joined with something at this level
                 $query->expr()->eq(
