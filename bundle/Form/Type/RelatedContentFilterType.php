@@ -21,6 +21,7 @@ final class RelatedContentFilterType extends AbstractType
     private RelatedContentFacetsLoader $relatedContentFacetsLoader;
     private ContentTypeService $contentTypeService;
     private SortClauseMapper $sortClauseMapper;
+
     public function __construct(RelatedContentFacetsLoader $relatedContentFacetsLoader, ContentTypeService $contentTypeService, SortClauseMapper $sortClauseMapper)
     {
         $this->relatedContentFacetsLoader = $relatedContentFacetsLoader;

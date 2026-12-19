@@ -15,10 +15,12 @@ final class TagKeywordValue extends Value
      * @var string[]|null
      */
     public ?array $languages = null;
+
     /**
      * @var bool
      */
     public bool $useAlwaysAvailable = true;
+
     /**
      * @param string[]|null $languages One or more languages to match in. If empty, Criterion will match in all available languages.
      * @param bool $useAlwaysAvailable whether to use always available flag in addition to provided languages

@@ -19,6 +19,7 @@ final class RelatedContentController extends Controller
 {
     private AdapterInterface $adapter;
     private SortClauseMapper $sortClauseMapper;
+
     public function __construct(AdapterInterface $adapter, SortClauseMapper $sortClauseMapper)
     {
         $this->adapter = $adapter;

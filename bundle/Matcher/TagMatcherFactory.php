@@ -19,11 +19,12 @@ final class TagMatcherFactory extends ClassNameMatcherFactory
     private TagsService $tagsService;
     private ConfigResolverInterface $configResolver;
     private ContainerInterface $container;
+
     public function __construct(
         Repository $repository,
         TagsService $tagsService,
         ConfigResolverInterface $configResolver,
-        ContainerInterface $container
+        ContainerInterface $container,
     ) {
         $this->tagsService = $tagsService;
         $this->configResolver = $configResolver;

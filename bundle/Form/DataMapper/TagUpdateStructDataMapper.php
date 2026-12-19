@@ -13,6 +13,7 @@ use function iterator_to_array;
 final class TagUpdateStructDataMapper implements DataMapperInterface
 {
     private string $languageCode;
+
     public function __construct(string $languageCode)
     {
         $this->languageCode = $languageCode;

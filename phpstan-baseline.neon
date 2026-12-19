@@ -1,0 +1,51 @@
+parameters:
+	ignoreErrors:
+		-
+			message: "#^Strict comparison using \\=\\=\\= between Netgen\\\\TagsBundle\\\\API\\\\Repository\\\\Values\\\\Tags\\\\Tag and null will always evaluate to false\\.$#"
+			count: 1
+			path: bundle/API/Repository/Events/Tags/BeforeAddSynonymEvent.php
+
+		-
+			message: "#^Strict comparison using \\=\\=\\= between Netgen\\\\TagsBundle\\\\API\\\\Repository\\\\Values\\\\Tags\\\\Tag and null will always evaluate to false\\.$#"
+			count: 1
+			path: bundle/API/Repository/Events/Tags/BeforeConvertToSynonymEvent.php
+
+		-
+			message: "#^Strict comparison using \\=\\=\\= between Netgen\\\\TagsBundle\\\\API\\\\Repository\\\\Values\\\\Tags\\\\Tag and null will always evaluate to false\\.$#"
+			count: 1
+			path: bundle/API/Repository/Events/Tags/BeforeCopySubtreeEvent.php
+
+		-
+			message: "#^Strict comparison using \\=\\=\\= between Netgen\\\\TagsBundle\\\\API\\\\Repository\\\\Values\\\\Tags\\\\Tag and null will always evaluate to false\\.$#"
+			count: 1
+			path: bundle/API/Repository/Events/Tags/BeforeCreateTagEvent.php
+
+		-
+			message: "#^Strict comparison using \\=\\=\\= between Netgen\\\\TagsBundle\\\\API\\\\Repository\\\\Values\\\\Tags\\\\Tag and null will always evaluate to false\\.$#"
+			count: 1
+			path: bundle/API/Repository/Events/Tags/BeforeMoveSubtreeEvent.php
+
+		-
+			message: "#^Strict comparison using \\=\\=\\= between Netgen\\\\TagsBundle\\\\API\\\\Repository\\\\Values\\\\Tags\\\\Tag and null will always evaluate to false\\.$#"
+			count: 1
+			path: bundle/API/Repository/Events/Tags/BeforeUpdateTagEvent.php
+
+		-
+			message: "#^Only booleans are allowed in a ternary operator condition, Netgen\\\\TagsBundle\\\\API\\\\Repository\\\\Values\\\\Tags\\\\Tag\\|null given\\.$#"
+			count: 5
+			path: bundle/Controller/Admin/TagController.php
+
+		-
+			message: "#^Only booleans are allowed in a ternary operator condition, Netgen\\\\TagsBundle\\\\API\\\\Repository\\\\Values\\\\Tags\\\\Tag\\|null given\\.$#"
+			count: 2
+			path: bundle/Core/Repository/TagsService.php
+
+		-
+			message: "#^Cannot call method info\\(\\) on Psr\\\\Log\\\\LoggerInterface\\|null\\.$#"
+			count: 1
+			path: bundle/Routing/TagRouter.php
+
+		-
+			message: "#^Method Netgen\\\\TagsBundle\\\\Routing\\\\TagRouter\\:\\:getContext\\(\\) should return Symfony\\\\Component\\\\Routing\\\\RequestContext but returns Symfony\\\\Component\\\\Routing\\\\RequestContext\\|null\\.$#"
+			count: 1
+			path: bundle/Routing/TagRouter.php

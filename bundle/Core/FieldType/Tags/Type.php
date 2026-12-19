@@ -26,8 +26,6 @@ use function var_export;
 
 final class Type extends FieldType
 {
-    private TagsService $tagsService;
-    private ConfigResolverInterface $configResolver;
     /**
      * Default edit view interface for content field.
      */
@@ -56,6 +54,8 @@ final class Type extends FieldType
             ],
         ],
     ];
+    private TagsService $tagsService;
+    private ConfigResolverInterface $configResolver;
 
     public function __construct(TagsService $tagsService, ConfigResolverInterface $configResolver)
     {
@@ -441,6 +441,7 @@ final class Type extends FieldType
 
     /**
      * @param mixed $inputValue
+     *
      * @return mixed
      */
     protected function createValueFromInput($inputValue)

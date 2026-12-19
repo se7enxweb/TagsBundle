@@ -32,6 +32,7 @@ use function is_int;
 final class TagLimitationType extends AbstractPersistenceLimitationType implements LimitationTypeInterface
 {
     private SPITagsPersistenceHandler $tagsPersistence;
+
     public function __construct(PersistenceHandler $persistence, SPITagsPersistenceHandler $tagsPersistence)
     {
         $this->tagsPersistence = $tagsPersistence;

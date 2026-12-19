@@ -18,7 +18,7 @@ use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
 use function is_string;
-use function str_contains;
+use function mb_strpos;
 
 final class TagViewBuilder implements ViewBuilder
 {
@@ -27,6 +27,7 @@ final class TagViewBuilder implements ViewBuilder
     private ParametersInjector $viewParametersInjector;
     private ConfigResolverInterface $configResolver;
     private AuthorizationCheckerInterface $authorizationChecker;
+
     public function __construct(TagsService $tagsService, Configurator $viewConfigurator, ParametersInjector $viewParametersInjector, ConfigResolverInterface $configResolver, AuthorizationCheckerInterface $authorizationChecker)
     {
         $this->tagsService = $tagsService;
@@ -41,7 +42,7 @@ final class TagViewBuilder implements ViewBuilder
      */
     public function matches($argument): bool
     {
-        return is_string($argument) && strpos($argument, 'netgen_tags.controller.tag_view:') !== false;
+        return is_string($argument) && mb_strpos($argument, 'netgen_tags.controller.tag_view:') !== false;
     }
 
     public function buildView(array $parameters): View

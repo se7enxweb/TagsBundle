@@ -16,6 +16,7 @@ final class CachedViewResponseListener implements EventSubscriberInterface
 {
     private ResponseTagger $responseTagger;
     private ConfigResolverInterface $configResolver;
+
     public function __construct(ResponseTagger $responseTagger, ConfigResolverInterface $configResolver)
     {
         $this->responseTagger = $responseTagger;

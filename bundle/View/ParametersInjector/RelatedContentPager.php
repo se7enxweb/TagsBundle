@@ -17,6 +17,7 @@ final class RelatedContentPager implements EventSubscriberInterface
 {
     private AdapterInterface $adapter;
     private ConfigResolverInterface $configResolver;
+
     public function __construct(AdapterInterface $adapter, ConfigResolverInterface $configResolver)
     {
         $this->adapter = $adapter;

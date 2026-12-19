@@ -11,6 +11,7 @@ final class MoveSubtreeEvent extends AfterEvent
 {
     private Tag $tag;
     private ?Tag $parentTag = null;
+
     public function __construct(Tag $tag, ?Tag $parentTag = null)
     {
         $this->tag = $tag;

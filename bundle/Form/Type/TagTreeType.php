@@ -19,6 +19,7 @@ use Symfony\Component\Validator\Constraints;
 final class TagTreeType extends AbstractType
 {
     private TagsService $tagsService;
+
     public function __construct(TagsService $tagsService)
     {
         $this->tagsService = $tagsService;
@@ -53,6 +54,7 @@ final class TagTreeType extends AbstractType
             new class implements DataTransformerInterface {
                 /**
                  * @param mixed $value
+                 *
                  * @return mixed
                  */
                 public function transform($value)

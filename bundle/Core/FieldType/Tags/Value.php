@@ -6,7 +6,6 @@ namespace Netgen\TagsBundle\Core\FieldType\Tags;
 
 use Ibexa\Core\FieldType\Value as BaseValue;
 use Netgen\TagsBundle\API\Repository\Values\Tags\Tag;
-use Stringable;
 
 use function array_map;
 use function implode;
@@ -20,6 +19,7 @@ final class Value extends BaseValue
      * @var \Netgen\TagsBundle\API\Repository\Values\Tags\Tag[]
      */
     public array $tags = [];
+
     /**
      * @param \Netgen\TagsBundle\API\Repository\Values\Tags\Tag[] $tags
      */
@@ -27,6 +27,7 @@ final class Value extends BaseValue
     {
         $this->tags = $tags;
     }
+
     /**
      * Returns a string representation of the field value.
      */

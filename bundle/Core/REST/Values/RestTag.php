@@ -12,6 +12,7 @@ final class RestTag extends Value
     public Tag $tag;
     public int $childrenCount;
     public int $synonymsCount;
+
     public function __construct(Tag $tag, int $childrenCount, int $synonymsCount)
     {
         $this->tag = $tag;

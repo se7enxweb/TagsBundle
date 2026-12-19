@@ -17,6 +17,7 @@ final class RelatedContentFacetsLoader
 {
     private TagsService $tagsService;
     private SearchService $searchService;
+
     public function __construct(TagsService $tagsService, SearchService $searchService)
     {
         $this->tagsService = $tagsService;

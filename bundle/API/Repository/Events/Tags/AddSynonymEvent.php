@@ -12,6 +12,7 @@ final class AddSynonymEvent extends AfterEvent
 {
     private SynonymCreateStruct $synonymCreateStruct;
     private Tag $synonym;
+
     public function __construct(SynonymCreateStruct $synonymCreateStruct, Tag $synonym)
     {
         $this->synonymCreateStruct = $synonymCreateStruct;

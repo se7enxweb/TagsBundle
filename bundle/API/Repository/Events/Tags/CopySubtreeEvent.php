@@ -12,6 +12,7 @@ final class CopySubtreeEvent extends AfterEvent
     private Tag $tag;
     private Tag $copiedTag;
     private ?Tag $parentTag = null;
+
     public function __construct(Tag $tag, Tag $copiedTag, ?Tag $parentTag = null)
     {
         $this->tag = $tag;

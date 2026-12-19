@@ -27,27 +27,27 @@ use Symfony\Component\Routing\RouteCollection;
 use function is_object;
 use function mb_strlen;
 use function mb_substr;
-use function str_starts_with;
-use function trim;
+use function mb_trim;
+use function strncmp;
 use function urldecode;
 
 final class TagRouter implements ChainedRouterInterface, RequestMatcherInterface
 {
+    public const TAG_URL_ROUTE_NAME = 'netgen_tags.tag.url';
+
+    public const TAG_VIEW_ACTION_CONTROLLER = 'netgen_tags.controller.tag_view:viewAction';
     private TagsService $tagsService;
     private TagUrlGenerator $generator;
     private ConfigResolverInterface $configResolver;
     private ?RequestContext $requestContext = null;
     private ?LoggerInterface $logger = null;
-    public const TAG_URL_ROUTE_NAME = 'netgen_tags.tag.url';
-
-    public const TAG_VIEW_ACTION_CONTROLLER = 'netgen_tags.controller.tag_view:viewAction';
 
     public function __construct(
         TagsService $tagsService,
         TagUrlGenerator $generator,
         ConfigResolverInterface $configResolver,
         ?RequestContext $requestContext = null,
-        ?LoggerInterface $logger = null
+        ?LoggerInterface $logger = null,
     ) {
         $this->tagsService = $tagsService;
         $this->generator = $generator;
@@ -64,12 +64,12 @@ final class TagRouter implements ChainedRouterInterface, RequestMatcherInterface
         $requestedPath = urldecode($request->attributes->get('semanticPathinfo', $request->getPathInfo()));
         $pathPrefix = $this->generator->getPathPrefix();
 
-        if (strncmp($requestedPath, $pathPrefix, strlen($pathPrefix)) !== 0) {
+        if (strncmp($requestedPath, $pathPrefix, mb_strlen($pathPrefix)) !== 0) {
             throw new ResourceNotFoundException('Route not found');
         }
 
         $requestedPath = $this->removePathPrefix($requestedPath, $pathPrefix);
-        $requestedPath = trim($requestedPath, '/');
+        $requestedPath = mb_trim($requestedPath, '/');
 
         if ($requestedPath === '') {
             throw new ResourceNotFoundException('Route not found');
@@ -183,8 +183,10 @@ final class TagRouter implements ChainedRouterInterface, RequestMatcherInterface
         switch (true) {
             case $name instanceof RouteObjectInterface:
                 return 'Route with key ' . $name->getRouteKey();
+
             case $name instanceof SymfonyRoute:
                 return 'Route with pattern ' . $name->getPath();
+
             default:
                 return $name;
         }
@@ -197,7 +199,7 @@ final class TagRouter implements ChainedRouterInterface, RequestMatcherInterface
      */
     private function removePathPrefix(string $path, string $prefix): string
     {
-        if ($prefix !== '/' && strncmp($path, $prefix, strlen($prefix)) === 0) {
+        if ($prefix !== '/' && strncmp($path, $prefix, mb_strlen($prefix)) === 0) {
             $path = mb_substr($path, mb_strlen($prefix));
         }
 

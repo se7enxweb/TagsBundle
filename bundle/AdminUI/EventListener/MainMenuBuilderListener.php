@@ -18,6 +18,7 @@ use function is_int;
 final class MainMenuBuilderListener implements EventSubscriberInterface
 {
     private AuthorizationCheckerInterface $authorizationChecker;
+
     public function __construct(AuthorizationCheckerInterface $authorizationChecker)
     {
         $this->authorizationChecker = $authorizationChecker;

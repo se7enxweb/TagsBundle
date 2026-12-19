@@ -10,6 +10,7 @@ use Netgen\TagsBundle\API\Repository\Values\Tags\Tag;
 final class DeleteTagEvent extends AfterEvent
 {
     private Tag $tag;
+
     public function __construct(Tag $tag)
     {
         $this->tag = $tag;

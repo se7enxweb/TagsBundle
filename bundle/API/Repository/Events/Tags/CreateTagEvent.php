@@ -12,6 +12,7 @@ final class CreateTagEvent extends AfterEvent
 {
     private TagCreateStruct $tagCreateStruct;
     private Tag $tag;
+
     public function __construct(TagCreateStruct $tagCreateStruct, Tag $tag)
     {
         $this->tagCreateStruct = $tagCreateStruct;
