@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Netgen\TagsBundle\Tests\Core\Search\Legacy\Content;
 
+use Ibexa\Core\Persistence\Doctrine\JoinedTablesTracker;
 use Doctrine\DBAL\Connection;
 use Ibexa\Contracts\Core\Persistence\Content as ContentObject;
 use Ibexa\Contracts\Core\Persistence\Content\ContentInfo;
@@ -267,18 +268,23 @@ final class HandlerContentTest extends LanguageAwareTestCase
                     [
                         new TagIdCriterionHandler(
                             $this->getDatabaseConnection(),
+                            new JoinedTablesTracker(),
                         ),
                         new TagKeywordCriterionHandler(
                             $this->getDatabaseConnection(),
+                            new JoinedTablesTracker(),
                         ),
                         new CriterionHandler\ContentId(
                             $this->getDatabaseConnection(),
+                            new JoinedTablesTracker(),
                         ),
                         new CriterionHandler\LogicalAnd(
                             $this->getDatabaseConnection(),
+                            new JoinedTablesTracker(),
                         ),
                         new CriterionHandler\MatchAll(
                             $this->getDatabaseConnection(),
+                            new JoinedTablesTracker(),
                         ),
                     ],
                 ),

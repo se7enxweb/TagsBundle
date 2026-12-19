@@ -551,7 +551,7 @@ final class DoctrineDatabaseTest extends TestCase
             $query
                 ->select('id', 'parent_id', 'main_tag_id', 'keyword', 'depth', 'path_string', 'remote_id')
                 ->from('eztags')
-                ->where($query->expr()->eq('id', 95)),
+                ->where($query->expr()->eq('id', '95')),
         );
     }
 
@@ -587,7 +587,7 @@ final class DoctrineDatabaseTest extends TestCase
             $query
                 ->select('id', 'parent_id', 'main_tag_id', 'keyword', 'depth', 'path_string', 'remote_id', 'main_language_id', 'language_mask')
                 ->from('eztags')
-                ->where($query->expr()->eq('id', 97)),
+                ->where($query->expr()->eq('id', '97')),
         );
     }
 
@@ -618,7 +618,7 @@ final class DoctrineDatabaseTest extends TestCase
             $query
                 ->select('id', 'parent_id', 'main_tag_id', 'keyword', 'depth', 'path_string', 'remote_id', 'main_language_id', 'language_mask')
                 ->from('eztags')
-                ->where($query->expr()->eq('id', 97)),
+                ->where($query->expr()->eq('id', '97')),
         );
     }
 
@@ -648,7 +648,7 @@ final class DoctrineDatabaseTest extends TestCase
             $query
                 ->select('id, parent_id, main_tag_id, keyword, depth, path_string, remote_id, main_language_id, language_mask')
                 ->from('eztags')
-                ->where($query->expr()->eq('id', 40)),
+                ->where($query->expr()->eq('id', '40')),
         );
     }
 
@@ -685,7 +685,7 @@ final class DoctrineDatabaseTest extends TestCase
             $query
                 ->select('id', 'parent_id', 'main_tag_id', 'keyword', 'depth', 'path_string', 'remote_id', 'main_language_id', 'language_mask')
                 ->from('eztags')
-                ->where($query->expr()->eq('id', 97)),
+                ->where($query->expr()->eq('id', '97')),
         );
     }
 
@@ -713,7 +713,7 @@ final class DoctrineDatabaseTest extends TestCase
             $query
                 ->select('id', 'parent_id', 'main_tag_id', 'keyword', 'depth', 'path_string')
                 ->from('eztags')
-                ->where($query->expr()->eq('id', 80)),
+                ->where($query->expr()->eq('id', '80')),
         );
     }
 
