@@ -1,185 +1,168 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Tests\Core\Persistence\Legacy\Tags\Gateway;
 
-use eZ\Publish\Core\Persistence\Legacy\Content\Language\MaskGenerator;
-use eZ\Publish\Core\Persistence\Legacy\Tests\TestCase;
+use Doctrine\DBAL\ArrayParameterType;
+use Ibexa\Core\Base\Exceptions\NotFoundException;
+use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator;
+use Ibexa\Tests\Core\Persistence\Legacy\TestCase;
+use Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway;
 use Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase;
 use Netgen\TagsBundle\SPI\Persistence\Tags\CreateStruct;
 use Netgen\TagsBundle\SPI\Persistence\Tags\SynonymCreateStruct;
 use Netgen\TagsBundle\SPI\Persistence\Tags\UpdateStruct;
 use Netgen\TagsBundle\Tests\Core\Persistence\Legacy\Content\LanguageHandlerMock;
 
-/**
- * Test case for Tags Legacy gateway.
- */
-class DoctrineDatabaseTest extends TestCase
-{
-    /**
-     * @var \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway
-     */
-    protected $tagsGateway;
+use function array_filter;
+use function file_get_contents;
+use function is_numeric;
+use function preg_split;
 
-    /**
-     * Sets up the test suite.
-     */
-    public function setUp()
+final class DoctrineDatabaseTest extends TestCase
+{
+    private Gateway $tagsGateway;
+
+    protected function setUp(): void
     {
         parent::setUp();
 
-        $handler = $this->getDatabaseHandler();
+        $dbConnection = $this->getDatabaseConnection();
 
         $schema = __DIR__ . '/../../../../../_fixtures/schema/schema.' . $this->db . '.sql';
 
-        $queries = array_filter(preg_split('(;\\s*$)m', file_get_contents($schema)));
+        $queries = preg_split('(;\s*$)m', (string) file_get_contents($schema));
+
+        if (!is_array($queries)) {
+            return;
+        }
+
+        $queries = array_filter($queries, static fn (?string $query): bool => $query !== null && $query !== '');
         foreach ($queries as $query) {
-            $handler->exec($query);
+            $dbConnection->executeStatement($query);
         }
 
         $this->insertDatabaseFixture(__DIR__ . '/../../../../../_fixtures/tags_tree.php');
+        $this->resetSequences();
 
         $this->tagsGateway = $this->getTagsGateway();
     }
 
-    /**
-     * Reset DB sequences.
-     */
-    public function resetSequences()
+    public function resetSequences(): void
     {
-        parent::resetSequences();
+        if ($this->db !== 'pgsql') {
+            return;
+        }
 
-        switch ($this->db) {
-            case 'pgsql':
-                // Update PostgreSQL sequences
-                $handler = $this->getDatabaseHandler();
+        // Update PostgreSQL sequences
+        $dbConnection = $this->getDatabaseConnection();
 
-                $queries = array_filter(preg_split('(;\\s*$)m', file_get_contents(__DIR__ . '/../../../../../schema/_fixtures/setval.pgsql.sql')));
-                foreach ($queries as $query) {
-                    $handler->exec($query);
-                }
+        $queries = preg_split('(;\s*$)m', (string) file_get_contents(__DIR__ . '/../../../../../schema/_fixtures/setval.postgresql.sql'));
 
-                break;
+        if (!is_array($queries)) {
+            return;
+        }
+
+        $queries = array_filter($queries, static fn (?string $query): bool => $query !== null && $query !== '');
+        foreach ($queries as $query) {
+            $dbConnection->executeStatement($query);
         }
     }
 
     /**
-     * @return array
-     */
-    public static function getLoadTagValues()
-    {
-        return [
-            ['id', '40'],
-            ['parent_id', '7'],
-            ['main_tag_id', '0'],
-            ['keyword', 'eztags'],
-            ['depth', '3'],
-            ['path_string', '/8/7/40/'],
-            ['modified', '1308153110'],
-            ['remote_id', '182be0c5cdcd5072bb1864cdee4d3d6e'],
-            ['main_language_id', '8'],
-            ['language_mask', '8'],
-        ];
-    }
-
-    /**
-     * @return array
-     */
-    public static function getLoadFullTagValues()
-    {
-        return [
-            ['eztags_id', '40'],
-            ['eztags_parent_id', '7'],
-            ['eztags_main_tag_id', '0'],
-            ['eztags_keyword', 'eztags'],
-            ['eztags_depth', '3'],
-            ['eztags_path_string', '/8/7/40/'],
-            ['eztags_modified', '1308153110'],
-            ['eztags_remote_id', '182be0c5cdcd5072bb1864cdee4d3d6e'],
-            ['eztags_main_language_id', '8'],
-            ['eztags_language_mask', '8'],
-            ['eztags_keyword_keyword', 'eztags'],
-            ['eztags_keyword_locale', 'eng-GB'],
-        ];
-    }
-
-    /**
      * @dataProvider getLoadTagValues
+     *
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::__construct
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getBasicTagData
-     *
-     * @param string $field
-     * @param mixed $value
      */
-    public function testGetBasicTagData($field, $value)
+    public function testGetBasicTagData(string $field, mixed $value): void
     {
         $data = $this->tagsGateway->getBasicTagData(40);
+        $data = $this->convertNumericsToIntegers($data);
 
         self::assertSame(
             $value,
             $data[$field],
-            "Value in property {$field} not as expected."
+            "Value in property $field not as expected.",
         );
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getBasicTagData
-     * @expectedException \eZ\Publish\Core\Base\Exceptions\NotFoundException
      */
-    public function testGetBasicTagDataThrowsNotFoundException()
+    public function testGetBasicTagDataThrowsNotFoundException(): void
     {
+        $this->expectException(NotFoundException::class);
+
         $this->tagsGateway->getBasicTagData(999);
     }
 
     /**
      * @dataProvider getLoadTagValues
-     * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getBasicTagDataByRemoteId
      *
-     * @param string $field
-     * @param mixed $value
+     * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getBasicTagDataByRemoteId
      */
-    public function testGetBasicTagDataByRemoteId($field, $value)
+    public function testGetBasicTagDataByRemoteId(string $field, mixed $value): void
     {
         $data = $this->tagsGateway->getBasicTagDataByRemoteId('182be0c5cdcd5072bb1864cdee4d3d6e');
+        $data = $this->convertNumericsToIntegers($data);
 
         self::assertSame(
             $value,
             $data[$field],
-            "Value in property {$field} not as expected."
+            "Value in property $field not as expected.",
         );
+    }
+
+    public static function getLoadTagValues(): iterable
+    {
+        return [
+            ['id', 40],
+            ['parent_id', 7],
+            ['main_tag_id', 0],
+            ['keyword', 'eztags'],
+            ['depth', 3],
+            ['path_string', '/8/7/40/'],
+            ['modified', 1308153110],
+            ['remote_id', '182be0c5cdcd5072bb1864cdee4d3d6e'],
+            ['main_language_id', 8],
+            ['language_mask', 8],
+        ];
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getBasicTagDataByRemoteId
-     * @expectedException \eZ\Publish\Core\Base\Exceptions\NotFoundException
      */
-    public function testGetBasicTagDataByRemoteIdThrowsNotFoundException()
+    public function testGetBasicTagDataByRemoteIdThrowsNotFoundException(): void
     {
+        $this->expectException(NotFoundException::class);
+
         $this->tagsGateway->getBasicTagDataByRemoteId('unknown');
     }
 
     /**
      * @dataProvider getLoadFullTagValues
+     *
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::createTagFindQuery
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getFullTagData
-     *
-     * @param string $field
-     * @param mixed $value
      */
-    public function testGetFullTagData($field, $value)
+    public function testGetFullTagData(string $field, mixed $value): void
     {
         $data = $this->tagsGateway->getFullTagData(40);
+        $data = array_map(fn (array $item): array => $this->convertNumericsToIntegers($item), $data);
 
         self::assertSame(
             $value,
             $data[0][$field],
-            "Value in property {$field} not as expected."
+            "Value in property $field not as expected.",
         );
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getFullTagData
      */
-    public function testGetNonExistentFullTagData()
+    public function testGetNonExistentFullTagData(): void
     {
         $data = $this->tagsGateway->getFullTagData(999);
 
@@ -188,27 +171,26 @@ class DoctrineDatabaseTest extends TestCase
 
     /**
      * @dataProvider getLoadFullTagValues
+     *
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::createTagFindQuery
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getFullTagData
-     *
-     * @param string $field
-     * @param mixed $value
      */
-    public function testGetFullTagDataWithoutAlwaysAvailable($field, $value)
+    public function testGetFullTagDataWithoutAlwaysAvailable(string $field, mixed $value): void
     {
         $data = $this->tagsGateway->getFullTagData(40, ['eng-GB'], false);
+        $data = array_map(fn (array $item): array => $this->convertNumericsToIntegers($item), $data);
 
         self::assertSame(
             $value,
             $data[0][$field],
-            "Value in property {$field} not as expected."
+            "Value in property $field not as expected.",
         );
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getFullTagData
      */
-    public function testGetNonExistentFullTagDataWithoutAlwaysAvailable()
+    public function testGetNonExistentFullTagDataWithoutAlwaysAvailable(): void
     {
         $data = $this->tagsGateway->getFullTagData(40, ['cro-HR'], false);
 
@@ -217,27 +199,26 @@ class DoctrineDatabaseTest extends TestCase
 
     /**
      * @dataProvider getLoadFullTagValues
+     *
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::createTagFindQuery
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getFullTagDataByRemoteId
-     *
-     * @param string $field
-     * @param mixed $value
      */
-    public function testGetFullTagDataByRemoteId($field, $value)
+    public function testGetFullTagDataByRemoteId(string $field, mixed $value): void
     {
         $data = $this->tagsGateway->getFullTagDataByRemoteId('182be0c5cdcd5072bb1864cdee4d3d6e');
+        $data = array_map(fn (array $item): array => $this->convertNumericsToIntegers($item), $data);
 
         self::assertSame(
             $value,
             $data[0][$field],
-            "Value in property {$field} not as expected."
+            "Value in property $field not as expected.",
         );
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getFullTagDataByRemoteId
      */
-    public function testGetNonExistentFullTagDataByRemoteId()
+    public function testGetNonExistentFullTagDataByRemoteId(): void
     {
         $data = $this->tagsGateway->getFullTagDataByRemoteId('unknown');
 
@@ -246,27 +227,26 @@ class DoctrineDatabaseTest extends TestCase
 
     /**
      * @dataProvider getLoadFullTagValues
+     *
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::createTagFindQuery
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getFullTagDataByRemoteId
-     *
-     * @param string $field
-     * @param mixed $value
      */
-    public function testGetFullTagDataByRemoteIdWithoutAlwaysAvailable($field, $value)
+    public function testGetFullTagDataByRemoteIdWithoutAlwaysAvailable(string $field, mixed $value): void
     {
         $data = $this->tagsGateway->getFullTagDataByRemoteId('182be0c5cdcd5072bb1864cdee4d3d6e', ['eng-GB'], false);
+        $data = array_map(fn (array $item): array => $this->convertNumericsToIntegers($item), $data);
 
         self::assertSame(
             $value,
             $data[0][$field],
-            "Value in property {$field} not as expected."
+            "Value in property $field not as expected.",
         );
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getFullTagDataByRemoteId
      */
-    public function testGetNonExistentFullTagDataByRemoteIdWithoutAlwaysAvailable()
+    public function testGetNonExistentFullTagDataByRemoteIdWithoutAlwaysAvailable(): void
     {
         $data = $this->tagsGateway->getFullTagDataByRemoteId('182be0c5cdcd5072bb1864cdee4d3d6e', ['cro-HR'], false);
 
@@ -275,27 +255,26 @@ class DoctrineDatabaseTest extends TestCase
 
     /**
      * @dataProvider getLoadFullTagValues
+     *
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::createTagFindQuery
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getFullTagDataByKeywordAndParentId
-     *
-     * @param string $field
-     * @param mixed $value
      */
-    public function testGetFullTagDataByKeywordIdAndParentId($field, $value)
+    public function testGetFullTagDataByKeywordIdAndParentId(string $field, mixed $value): void
     {
         $data = $this->tagsGateway->getFullTagDataByKeywordAndParentId('eztags', 7);
+        $data = array_map(fn (array $item): array => $this->convertNumericsToIntegers($item), $data);
 
         self::assertSame(
             $value,
             $data[0][$field],
-            "Value in property {$field} not as expected."
+            "Value in property $field not as expected.",
         );
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getFullTagDataByKeywordAndParentId
      */
-    public function testGetNonExistentFullTagDataByKeywordIdAndParentId()
+    public function testGetNonExistentFullTagDataByKeywordIdAndParentId(): void
     {
         $data = $this->tagsGateway->getFullTagDataByKeywordAndParentId('unknown', 999);
 
@@ -304,27 +283,43 @@ class DoctrineDatabaseTest extends TestCase
 
     /**
      * @dataProvider getLoadFullTagValues
+     *
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::createTagFindQuery
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getFullTagDataByKeywordAndParentId
-     *
-     * @param string $field
-     * @param mixed $value
      */
-    public function testGetFullTagDataByKeywordIdAndParentIdWithoutAlwaysAvailable($field, $value)
+    public function testGetFullTagDataByKeywordIdAndParentIdWithoutAlwaysAvailable(string $field, mixed $value): void
     {
         $data = $this->tagsGateway->getFullTagDataByKeywordAndParentId('eztags', 7, ['eng-GB'], false);
+        $data = array_map(fn (array $item): array => $this->convertNumericsToIntegers($item), $data);
 
         self::assertSame(
             $value,
             $data[0][$field],
-            "Value in property {$field} not as expected."
+            "Value in property $field not as expected.",
         );
+    }
+
+    public static function getLoadFullTagValues(): iterable
+    {
+        return [
+            ['id', 40],
+            ['parent_id', 7],
+            ['main_tag_id', 0],
+            ['depth', 3],
+            ['path_string', '/8/7/40/'],
+            ['modified', 1308153110],
+            ['remote_id', '182be0c5cdcd5072bb1864cdee4d3d6e'],
+            ['main_language_id', 8],
+            ['language_mask', 8],
+            ['keyword', 'eztags'],
+            ['locale', 'eng-GB'],
+        ];
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getFullTagDataByKeywordAndParentId
      */
-    public function testGetNonExistentFullTagDataByKeywordIdAndParentIdWithoutAlwaysAvailable()
+    public function testGetNonExistentFullTagDataByKeywordIdAndParentIdWithoutAlwaysAvailable(): void
     {
         $data = $this->tagsGateway->getFullTagDataByKeywordAndParentId('eztags', 7, ['cro-HR'], false);
 
@@ -335,24 +330,25 @@ class DoctrineDatabaseTest extends TestCase
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::createTagFindQuery
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getChildren
      */
-    public function testGetChildren()
+    public function testGetChildren(): void
     {
         $data = $this->tagsGateway->getChildren(16);
+        $data = array_map(fn (array $item): array => $this->convertNumericsToIntegers($item), $data);
 
         self::assertCount(6, $data);
-        self::assertSame('20', $data[0]['eztags_id']);
-        self::assertSame('15', $data[1]['eztags_id']);
-        self::assertSame('72', $data[2]['eztags_id']);
-        self::assertSame('71', $data[3]['eztags_id']);
-        self::assertSame('18', $data[4]['eztags_id']);
-        self::assertSame('19', $data[5]['eztags_id']);
+        self::assertSame(20, $data[0]['id']);
+        self::assertSame(15, $data[1]['id']);
+        self::assertSame(72, $data[2]['id']);
+        self::assertSame(71, $data[3]['id']);
+        self::assertSame(18, $data[4]['id']);
+        self::assertSame(19, $data[5]['id']);
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::createTagCountQuery
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getChildrenCount
      */
-    public function testGetChildrenCount()
+    public function testGetChildrenCount(): void
     {
         $tagsCount = $this->tagsGateway->getChildrenCount(16);
 
@@ -363,24 +359,25 @@ class DoctrineDatabaseTest extends TestCase
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::createTagFindQuery
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getChildren
      */
-    public function testGetChildrenWithoutAlwaysAvailable()
+    public function testGetChildrenWithoutAlwaysAvailable(): void
     {
         $data = $this->tagsGateway->getChildren(16, 0, -1, ['eng-GB'], false);
+        $data = array_map(fn (array $item): array => $this->convertNumericsToIntegers($item), $data);
 
         self::assertCount(6, $data);
-        self::assertSame('20', $data[0]['eztags_id']);
-        self::assertSame('15', $data[1]['eztags_id']);
-        self::assertSame('72', $data[2]['eztags_id']);
-        self::assertSame('71', $data[3]['eztags_id']);
-        self::assertSame('18', $data[4]['eztags_id']);
-        self::assertSame('19', $data[5]['eztags_id']);
+        self::assertSame(20, $data[0]['id']);
+        self::assertSame(15, $data[1]['id']);
+        self::assertSame(72, $data[2]['id']);
+        self::assertSame(71, $data[3]['id']);
+        self::assertSame(18, $data[4]['id']);
+        self::assertSame(19, $data[5]['id']);
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::createTagCountQuery
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getChildrenCount
      */
-    public function testGetChildrenCountWithoutAlwaysAvailable()
+    public function testGetChildrenCountWithoutAlwaysAvailable(): void
     {
         $tagsCount = $this->tagsGateway->getChildrenCount(16, ['eng-GB'], false);
 
@@ -391,7 +388,7 @@ class DoctrineDatabaseTest extends TestCase
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::createTagFindQuery
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getChildren
      */
-    public function testGetChildrenWithoutAlwaysAvailableAndWithNonExistentLanguageCode()
+    public function testGetChildrenWithoutAlwaysAvailableAndWithNonExistentLanguageCode(): void
     {
         $data = $this->tagsGateway->getChildren(16, 0, -1, ['cro-HR'], false);
 
@@ -402,7 +399,7 @@ class DoctrineDatabaseTest extends TestCase
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::createTagCountQuery
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getChildrenCount
      */
-    public function testGetChildrenCountWithoutAlwaysAvailableAndWithNonExistentLanguageCode()
+    public function testGetChildrenCountWithoutAlwaysAvailableAndWithNonExistentLanguageCode(): void
     {
         $tagsCount = $this->tagsGateway->getChildrenCount(16, ['cro-HR'], false);
 
@@ -413,20 +410,20 @@ class DoctrineDatabaseTest extends TestCase
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::createTagFindQuery
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getTagsByKeyword
      */
-    public function testGetTagsByKeyword()
+    public function testGetTagsByKeyword(): void
     {
         $data = $this->tagsGateway->getTagsByKeyword('eztags', 'eng-GB');
 
         self::assertCount(2, $data);
-        self::assertSame('eztags', $data[0]['eztags_keyword_keyword']);
-        self::assertSame('eztags', $data[1]['eztags_keyword_keyword']);
+        self::assertSame('eztags', $data[0]['keyword']);
+        self::assertSame('eztags', $data[1]['keyword']);
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::createTagCountQuery
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getTagsByKeywordCount
      */
-    public function testGetTagsByKeywordCount()
+    public function testGetTagsByKeywordCount(): void
     {
         $tagsCount = $this->tagsGateway->getTagsByKeywordCount('eztags', 'eng-GB');
 
@@ -437,20 +434,20 @@ class DoctrineDatabaseTest extends TestCase
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::createTagFindQuery
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getTagsByKeyword
      */
-    public function testGetTagsByKeywordWithoutAlwaysAvailable()
+    public function testGetTagsByKeywordWithoutAlwaysAvailable(): void
     {
         $data = $this->tagsGateway->getTagsByKeyword('eztags', 'eng-GB', false);
 
         self::assertCount(2, $data);
-        self::assertSame('eztags', $data[0]['eztags_keyword_keyword']);
-        self::assertSame('eztags', $data[1]['eztags_keyword_keyword']);
+        self::assertSame('eztags', $data[0]['keyword']);
+        self::assertSame('eztags', $data[1]['keyword']);
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::createTagCountQuery
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getTagsByKeywordCount
      */
-    public function testGetTagsByKeywordCountWithoutAlwaysAvailable()
+    public function testGetTagsByKeywordCountWithoutAlwaysAvailable(): void
     {
         $tagsCount = $this->tagsGateway->getTagsByKeywordCount('eztags', 'eng-GB', false);
 
@@ -461,20 +458,21 @@ class DoctrineDatabaseTest extends TestCase
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::createTagFindQuery
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getSynonyms
      */
-    public function testGetSynonyms()
+    public function testGetSynonyms(): void
     {
         $data = $this->tagsGateway->getSynonyms(16);
+        $data = array_map(fn (array $item): array => $this->convertNumericsToIntegers($item), $data);
 
         self::assertCount(2, $data);
-        self::assertSame('95', $data[0]['eztags_id']);
-        self::assertSame('96', $data[1]['eztags_id']);
+        self::assertSame(95, $data[0]['id']);
+        self::assertSame(96, $data[1]['id']);
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::createTagCountQuery
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getSynonymCount
      */
-    public function testGetSynonymCount()
+    public function testGetSynonymCount(): void
     {
         $tagsCount = $this->tagsGateway->getSynonymCount(16);
 
@@ -485,20 +483,21 @@ class DoctrineDatabaseTest extends TestCase
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::createTagFindQuery
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getSynonyms
      */
-    public function testGetSynonymsWithoutAlwaysAvailable()
+    public function testGetSynonymsWithoutAlwaysAvailable(): void
     {
         $data = $this->tagsGateway->getSynonyms(16, 0, -1, ['eng-GB'], false);
+        $data = array_map(fn (array $item): array => $this->convertNumericsToIntegers($item), $data);
 
         self::assertCount(2, $data);
-        self::assertSame('95', $data[0]['eztags_id']);
-        self::assertSame('96', $data[1]['eztags_id']);
+        self::assertSame(95, $data[0]['id']);
+        self::assertSame(96, $data[1]['id']);
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::createTagCountQuery
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getSynonymCount
      */
-    public function testGetSynonymCountWithoutAlwaysAvailable()
+    public function testGetSynonymCountWithoutAlwaysAvailable(): void
     {
         $tagsCount = $this->tagsGateway->getSynonymCount(16, ['eng-GB'], false);
 
@@ -509,7 +508,7 @@ class DoctrineDatabaseTest extends TestCase
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::createTagFindQuery
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getSynonyms
      */
-    public function testGetSynonymsWithoutAlwaysAvailableAndWithNonExistentLanguageCode()
+    public function testGetSynonymsWithoutAlwaysAvailableAndWithNonExistentLanguageCode(): void
     {
         $data = $this->tagsGateway->getSynonyms(16, 0, -1, ['cro-HR'], false);
 
@@ -520,7 +519,7 @@ class DoctrineDatabaseTest extends TestCase
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::createTagCountQuery
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getSynonymCount
      */
-    public function testGetSynonymCountWithoutAlwaysAvailableAndWithNonExistentLanguageCode()
+    public function testGetSynonymCountWithoutAlwaysAvailableAndWithNonExistentLanguageCode(): void
     {
         $tagsCount = $this->tagsGateway->getSynonymCount(16, ['cro-HR'], false);
 
@@ -531,7 +530,7 @@ class DoctrineDatabaseTest extends TestCase
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getSynonymPathString
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::moveSynonym
      */
-    public function testMoveSynonym()
+    public function testMoveSynonym(): void
     {
         $this->tagsGateway->moveSynonym(
             95,
@@ -540,10 +539,10 @@ class DoctrineDatabaseTest extends TestCase
                 'parent_id' => 7,
                 'depth' => 3,
                 'path_string' => '/8/7/40/',
-            ]
+            ],
         );
 
-        $query = $this->handler->createSelectQuery();
+        $query = $this->connection->createQueryBuilder();
         self::assertQueryResult(
             [
                 [95, 7, 40, 'project 2', 3, '/8/7/95/', 'fe9fc289c3ff0af142b6d3bead98a924'],
@@ -551,16 +550,15 @@ class DoctrineDatabaseTest extends TestCase
             $query
                 ->select('id', 'parent_id', 'main_tag_id', 'keyword', 'depth', 'path_string', 'remote_id')
                 ->from('eztags')
-                ->where($query->expr->eq('id', 95))
+                ->where($query->expr()->eq('id', 95)),
         );
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::create
-     * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::generateLanguageMask
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::insertTagKeywords
      */
-    public function testCreate()
+    public function testCreate(): void
     {
         $this->tagsGateway->create(
             new CreateStruct(
@@ -570,16 +568,16 @@ class DoctrineDatabaseTest extends TestCase
                     'keywords' => ['eng-GB' => 'New tag'],
                     'remoteId' => 'newRemoteId',
                     'alwaysAvailable' => false,
-                ]
+                ],
             ),
             [
                 'id' => 40,
                 'depth' => 3,
                 'path_string' => '/8/7/40/',
-            ]
+            ],
         );
 
-        $query = $this->handler->createSelectQuery();
+        $query = $this->connection->createQueryBuilder();
         self::assertQueryResult(
             [
                 [97, 40, 0, 'New tag', 4, '/8/7/40/97/', 'newRemoteId', 8, 8],
@@ -588,16 +586,15 @@ class DoctrineDatabaseTest extends TestCase
             $query
                 ->select('id', 'parent_id', 'main_tag_id', 'keyword', 'depth', 'path_string', 'remote_id', 'main_language_id', 'language_mask')
                 ->from('eztags')
-                ->where($query->expr->eq('id', 97))
+                ->where($query->expr()->eq('id', 97)),
         );
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::create
-     * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::generateLanguageMask
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::insertTagKeywords
      */
-    public function testCreateWithNoParent()
+    public function testCreateWithNoParent(): void
     {
         $this->tagsGateway->create(
             new CreateStruct(
@@ -607,11 +604,11 @@ class DoctrineDatabaseTest extends TestCase
                     'keywords' => ['eng-GB' => 'New tag'],
                     'remoteId' => 'newRemoteId',
                     'alwaysAvailable' => false,
-                ]
-            )
+                ],
+            ),
         );
 
-        $query = $this->handler->createSelectQuery();
+        $query = $this->connection->createQueryBuilder();
         self::assertQueryResult(
             [
                 [97, 0, 0, 'New tag', 1, '/97/', 'newRemoteId', 8, 8],
@@ -620,16 +617,15 @@ class DoctrineDatabaseTest extends TestCase
             $query
                 ->select('id', 'parent_id', 'main_tag_id', 'keyword', 'depth', 'path_string', 'remote_id', 'main_language_id', 'language_mask')
                 ->from('eztags')
-                ->where($query->expr->eq('id', 97))
+                ->where($query->expr()->eq('id', 97)),
         );
     }
 
     /**
-     * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::generateLanguageMask
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::insertTagKeywords
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::update
      */
-    public function testUpdate()
+    public function testUpdate(): void
     {
         $this->tagsGateway->update(
             new UpdateStruct(
@@ -638,12 +634,12 @@ class DoctrineDatabaseTest extends TestCase
                     'remoteId' => 'updatedRemoteId',
                     'mainLanguageCode' => 'eng-US',
                     'alwaysAvailable' => true,
-                ]
+                ],
             ),
-            40
+            40,
         );
 
-        $query = $this->handler->createSelectQuery();
+        $query = $this->connection->createQueryBuilder();
         self::assertQueryResult(
             [
                 [40, 7, 0, 'Updated tag', 3, '/8/7/40/', 'updatedRemoteId', 2, 11],
@@ -651,17 +647,16 @@ class DoctrineDatabaseTest extends TestCase
             $query
                 ->select('id, parent_id, main_tag_id, keyword, depth, path_string, remote_id, main_language_id, language_mask')
                 ->from('eztags')
-                ->where($query->expr->eq('id', 40))
+                ->where($query->expr()->eq('id', 40)),
         );
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::createSynonym
-     * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::generateLanguageMask
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getSynonymPathString
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::insertTagKeywords
      */
-    public function testCreateSynonym()
+    public function testCreateSynonym(): void
     {
         $this->tagsGateway->createSynonym(
             new SynonymCreateStruct(
@@ -671,16 +666,16 @@ class DoctrineDatabaseTest extends TestCase
                     'keywords' => ['eng-GB' => 'New synonym'],
                     'remoteId' => 'newRemoteId',
                     'alwaysAvailable' => true,
-                ]
+                ],
             ),
             [
                 'parent_id' => 7,
                 'depth' => 3,
                 'path_string' => '/8/7/40/',
-            ]
+            ],
         );
 
-        $query = $this->handler->createSelectQuery();
+        $query = $this->connection->createQueryBuilder();
         self::assertQueryResult(
             [
                 [97, 7, 40, 'New synonym', 3, '/8/7/97/', 'newRemoteId', 8, 9],
@@ -689,7 +684,7 @@ class DoctrineDatabaseTest extends TestCase
             $query
                 ->select('id', 'parent_id', 'main_tag_id', 'keyword', 'depth', 'path_string', 'remote_id', 'main_language_id', 'language_mask')
                 ->from('eztags')
-                ->where($query->expr->eq('id', 97))
+                ->where($query->expr()->eq('id', 97)),
         );
     }
 
@@ -697,7 +692,7 @@ class DoctrineDatabaseTest extends TestCase
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::convertToSynonym
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getSynonymPathString
      */
-    public function testConvertToSynonym()
+    public function testConvertToSynonym(): void
     {
         $this->tagsGateway->convertToSynonym(
             80,
@@ -706,10 +701,10 @@ class DoctrineDatabaseTest extends TestCase
                 'parent_id' => 7,
                 'depth' => 3,
                 'path_string' => '/8/7/40/',
-            ]
+            ],
         );
 
-        $query = $this->handler->createSelectQuery();
+        $query = $this->connection->createQueryBuilder();
         self::assertQueryResult(
             [
                 [80, 7, 40, 'fetch', 3, '/8/7/80/'],
@@ -717,18 +712,18 @@ class DoctrineDatabaseTest extends TestCase
             $query
                 ->select('id', 'parent_id', 'main_tag_id', 'keyword', 'depth', 'path_string')
                 ->from('eztags')
-                ->where($query->expr->eq('id', 80))
+                ->where($query->expr()->eq('id', 80)),
         );
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::transferTagAttributeLinks
      */
-    public function testTransferTagAttributeLinks()
+    public function testTransferTagAttributeLinks(): void
     {
         $this->tagsGateway->transferTagAttributeLinks(16, 40);
 
-        $query = $this->handler->createSelectQuery();
+        $query = $this->connection->createQueryBuilder();
         self::assertQueryResult(
             [
                 [1285, 40, 242, 1, 58],
@@ -738,14 +733,15 @@ class DoctrineDatabaseTest extends TestCase
             $query
                 ->select('id', 'keyword_id', 'objectattribute_id', 'objectattribute_version', 'object_id')
                 ->from('eztags_attribute_link')
-                ->where($query->expr->in('id', [1284, 1285, 1286, 1287]))
+                ->where($query->expr()->in('id', [':id']))
+                ->setParameter('id', [1284, 1285, 1286, 1287], ArrayParameterType::INTEGER),
         );
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::moveSubtree
      */
-    public function testMoveSubtree()
+    public function testMoveSubtree(): void
     {
         $this->tagsGateway->moveSubtree(
             [
@@ -755,10 +751,10 @@ class DoctrineDatabaseTest extends TestCase
             [
                 'id' => 78,
                 'path_string' => '/8/78/',
-            ]
+            ],
         );
 
-        $query = $this->handler->createSelectQuery();
+        $query = $this->connection->createQueryBuilder();
         self::assertQueryResult(
             [
                 [7, 78, 3, '/8/78/7/'],
@@ -773,18 +769,19 @@ class DoctrineDatabaseTest extends TestCase
             $query
                 ->select('id', 'parent_id', 'depth', 'path_string')
                 ->from('eztags')
-                ->where($query->expr->in('id', [7, 13, 14, 27, 40, 53, 54, 55]))
+                ->where($query->expr()->in('id', [':id']))
+                ->setParameter('id', [7, 13, 14, 27, 40, 53, 54, 55], ArrayParameterType::INTEGER),
         );
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::deleteTag
      */
-    public function testDeleteTag()
+    public function testDeleteTag(): void
     {
         $this->tagsGateway->deleteTag(7);
 
-        $query = $this->handler->createSelectQuery();
+        $query = $this->connection->createQueryBuilder();
         self::assertQueryResult(
             [
                 [],
@@ -792,10 +789,11 @@ class DoctrineDatabaseTest extends TestCase
             $query
                 ->select('id')
                 ->from('eztags')
-                ->where($query->expr->in('id', [7, 13, 14, 27, 40, 53, 54, 55]))
+                ->where($query->expr()->in('id', [':id']))
+                ->setParameter('id', [7, 13, 14, 27, 40, 53, 54, 55], ArrayParameterType::INTEGER),
         );
 
-        $query = $this->handler->createSelectQuery();
+        $query = $this->connection->createQueryBuilder();
         self::assertQueryResult(
             [
                 [],
@@ -803,25 +801,35 @@ class DoctrineDatabaseTest extends TestCase
             $query
                 ->select('keyword_id')
                 ->from('eztags_attribute_link')
-                ->where($query->expr->in('keyword_id', [7, 13, 14, 27, 40, 53, 54, 55]))
+                ->where($query->expr()->in('keyword_id', [':keyword_id']))
+                ->setParameter('keyword_id', [7, 13, 14, 27, 40, 53, 54, 55], ArrayParameterType::INTEGER),
         );
     }
 
     /**
      * Returns gateway implementation for legacy storage.
-     *
-     * @return \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase
      */
-    protected function getTagsGateway()
+    private function getTagsGateway(): DoctrineDatabase
     {
-        $dbHandler = $this->getDatabaseHandler();
+        $dbConnection = $this->getDatabaseConnection();
 
         $languageHandlerMock = (new LanguageHandlerMock())($this);
 
         return new DoctrineDatabase(
-            $dbHandler,
+            $dbConnection,
             $languageHandlerMock,
-            new MaskGenerator($languageHandlerMock)
+            new MaskGenerator($languageHandlerMock),
         );
+    }
+
+    private function convertNumericsToIntegers(array $data): array
+    {
+        foreach ($data as $key => $value) {
+            if (is_numeric($value)) {
+                $data[$key] = (int) $value;
+            }
+        }
+
+        return $data;
     }
 }

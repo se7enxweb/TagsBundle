@@ -1,40 +1,24 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Validator;
 
-use eZ\Publish\API\Repository\Exceptions\NotFoundException;
+use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
 use Netgen\TagsBundle\API\Repository\TagsService;
+use Netgen\TagsBundle\API\Repository\Values\Tags\Tag as APITag;
 use Netgen\TagsBundle\Validator\Constraints\Tag;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\ConstraintValidator;
 use Symfony\Component\Validator\Exception\UnexpectedTypeException;
 
-class TagValidator extends ConstraintValidator
+final class TagValidator extends ConstraintValidator
 {
-    /**
-     * @var \Netgen\TagsBundle\API\Repository\TagsService
-     */
-    protected $tagsService;
+    public function __construct(
+        private TagsService $tagsService,
+    ) {}
 
-    /**
-     * Constructor.
-     *
-     * @param \Netgen\TagsBundle\API\Repository\TagsService $tagsService
-     */
-    public function __construct(TagsService $tagsService)
-    {
-        $this->tagsService = $tagsService;
-    }
-
-    /**
-     * Checks if the passed value is valid.
-     *
-     * @param mixed $value The value that should be validated
-     * @param \Symfony\Component\Validator\Constraint $constraint The constraint for the validation
-     *
-     * @throws \Symfony\Component\Validator\Exception\UnexpectedTypeException If the type is unexpected
-     */
-    public function validate($value, Constraint $constraint)
+    public function validate(mixed $value, Constraint $constraint): void
     {
         if ($value === null) {
             return;
@@ -43,7 +27,7 @@ class TagValidator extends ConstraintValidator
         if (!$constraint instanceof Tag) {
             throw new UnexpectedTypeException(
                 $constraint,
-                Tag::class
+                Tag::class,
             );
         }
 
@@ -58,16 +42,14 @@ class TagValidator extends ConstraintValidator
 
         try {
             $tag = $this->tagsService->sudo(
-                static function (TagsService $tagsService) use ($value) {
-                    return $tagsService->loadTag($value);
-                }
+                static fn (TagsService $tagsService): APITag => $tagsService->loadTag((int) $value),
             );
 
             if ($tag->isSynonym()) {
                 $this->context->buildViolation($constraint->synonymMessage)
                     ->addViolation();
             }
-        } catch (NotFoundException $e) {
+        } catch (NotFoundException) {
             $this->context->buildViolation($constraint->message)
                 ->setParameter('%tagId%', $value)
                 ->addViolation();

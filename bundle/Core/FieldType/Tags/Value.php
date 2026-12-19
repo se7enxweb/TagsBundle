@@ -1,45 +1,39 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Core\FieldType\Tags;
 
-use eZ\Publish\Core\FieldType\Value as BaseValue;
+use Ibexa\Core\FieldType\Value as BaseValue;
 use Netgen\TagsBundle\API\Repository\Values\Tags\Tag;
+use Stringable;
+
+use function array_map;
+use function implode;
 
 /**
  * Value for Tags field type.
  */
-class Value extends BaseValue
+final class Value extends BaseValue implements Stringable
 {
     /**
-     * @var \Netgen\TagsBundle\API\Repository\Values\Tags\Tag[]
-     */
-    public $tags = [];
-
-    /**
-     * Constructor.
-     *
      * @param \Netgen\TagsBundle\API\Repository\Values\Tags\Tag[] $tags
      */
-    public function __construct(array $tags = [])
-    {
-        $this->tags = $tags;
-    }
+    public function __construct(
+        public array $tags = [],
+    ) {}
 
     /**
      * Returns a string representation of the field value.
-     *
-     * @return string
      */
-    public function __toString()
+    public function __toString(): string
     {
         return implode(
             ', ',
             array_map(
-                static function (Tag $tag) {
-                    return $tag->getKeyword();
-                },
-                $this->tags
-            )
+                static fn (Tag $tag): string => $tag->getKeyword() ?? '',
+                $this->tags,
+            ),
         );
     }
 }

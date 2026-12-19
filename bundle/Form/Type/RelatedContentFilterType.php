@@ -1,11 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Form\Type;
 
-use eZ\Publish\API\Repository\ContentTypeService;
-use eZ\Publish\API\Repository\Exceptions\NotFoundException;
-use eZ\Publish\API\Repository\Values\Content\Query\FacetBuilder\ContentTypeFacetBuilder;
-use eZ\Publish\API\Repository\Values\Content\Search\Facet\ContentTypeFacet;
+use Ibexa\Contracts\Core\Repository\ContentTypeService;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\Aggregation\ContentTypeTermAggregation;
+use Ibexa\Contracts\Core\Repository\Values\Content\Search\AggregationResult\TermAggregationResult;
+use Ibexa\Contracts\Core\Repository\Values\ContentType\ContentType;
 use Netgen\TagsBundle\API\Repository\Values\Tags\Tag;
 use Netgen\TagsBundle\Core\Repository\RelatedContentFacetsLoader;
 use Netgen\TagsBundle\Core\Search\RelatedContent\SortClauseMapper;
@@ -14,38 +16,15 @@ use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
-class RelatedContentFilterType extends AbstractType
+final class RelatedContentFilterType extends AbstractType
 {
-    /**
-     * @var \Netgen\TagsBundle\Core\Repository\RelatedContentFacetsLoader
-     */
-    protected $relatedContentFacetsLoader;
+    public function __construct(
+        private RelatedContentFacetsLoader $relatedContentFacetsLoader,
+        private ContentTypeService $contentTypeService,
+        private SortClauseMapper $sortClauseMapper,
+    ) {}
 
-    /**
-     * @var \eZ\Publish\API\Repository\ContentTypeService
-     */
-    protected $contentTypeService;
-
-    /**
-     * @var \Netgen\TagsBundle\Core\Search\RelatedContent\SortClauseMapper
-     */
-    protected $sortClauseMapper;
-
-    /**
-     * ContentTypeFilterType constructor.
-     *
-     * @param \Netgen\TagsBundle\Core\Repository\RelatedContentFacetsLoader $relatedContentFacetsLoader
-     * @param \eZ\Publish\API\Repository\ContentTypeService $contentTypeService
-     * @param \Netgen\TagsBundle\Core\Search\RelatedContent\SortClauseMapper $sortClauseMapper
-     */
-    public function __construct(RelatedContentFacetsLoader $relatedContentFacetsLoader, ContentTypeService $contentTypeService, SortClauseMapper $sortClauseMapper)
-    {
-        $this->relatedContentFacetsLoader = $relatedContentFacetsLoader;
-        $this->contentTypeService = $contentTypeService;
-        $this->sortClauseMapper = $sortClauseMapper;
-    }
-
-    public function configureOptions(OptionsResolver $resolver)
+    public function configureOptions(OptionsResolver $resolver): void
     {
         parent::configureOptions($resolver);
 
@@ -54,7 +33,7 @@ class RelatedContentFilterType extends AbstractType
             ->setAllowedTypes('tag', Tag::class);
     }
 
-    public function buildForm(FormBuilderInterface $builder, array $options)
+    public function buildForm(FormBuilderInterface $builder, array $options): void
     {
         $builder
             ->add(
@@ -66,7 +45,7 @@ class RelatedContentFilterType extends AbstractType
                     'expanded' => false,
                     'multiple' => true,
                     'required' => false,
-                ]
+                ],
             )->add(
                 'sort',
                 ChoiceType::class,
@@ -76,22 +55,19 @@ class RelatedContentFilterType extends AbstractType
                     'expanded' => false,
                     'multiple' => false,
                     'required' => true,
-                ]
+                ],
             );
     }
 
     /**
      * Extracts content type options from facets.
-     *
-     * @param \Netgen\TagsBundle\API\Repository\Values\Tags\Tag $tag
-     *
-     * @return array
      */
-    protected function getContentTypeOptions(Tag $tag)
+    private function getContentTypeOptions(Tag $tag): array
     {
         try {
             return $this->getContentTypeOptionsFromFacets($tag);
-        } catch (FacetingNotSupportedException $e) {
+        } catch (FacetingNotSupportedException) {
+            // Do nothing
         }
 
         return $this->getAllContentTypeOptions();
@@ -100,39 +76,31 @@ class RelatedContentFilterType extends AbstractType
     /**
      * Extracts options for content type filter form select from facets.
      *
-     * @param \Netgen\TagsBundle\API\Repository\Values\Tags\Tag $tag
-     *
      * @throws \Netgen\TagsBundle\Exception\FacetingNotSupportedException
-     *
-     * @return array
      */
-    protected function getContentTypeOptionsFromFacets(Tag $tag)
+    private function getContentTypeOptionsFromFacets(Tag $tag): array
     {
-        $facetBuilders = [
-            new ContentTypeFacetBuilder(
-                [
-                    'name' => 'content_type',
-                    'minCount' => 1,
-                ]
-            ),
+        $aggregations = [
+            new ContentTypeTermAggregation('content_type'),
         ];
 
-        $facets = $this->relatedContentFacetsLoader->getRelatedContentFacets($tag, $facetBuilders);
+        $aggregationResults = $this->relatedContentFacetsLoader->getRelatedContentFacets($tag, $aggregations);
 
         $options = [];
-        foreach ($facets as $facet) {
-            if (!$facet instanceof ContentTypeFacet) {
+        foreach ($aggregationResults as $aggregationResult) {
+            if (!$aggregationResult instanceof TermAggregationResult) {
                 continue;
             }
 
-            foreach ($facet->entries as $contentTypeId => $count) {
-                try {
-                    $contentType = $this->contentTypeService->loadContentType($contentTypeId);
-                    $value = $contentType->getName() . ' (' . $count . ')';
-
-                    $options[$value] = $contentType->identifier;
-                } catch (NotFoundException $e) {
+            foreach ($aggregationResult->getEntries() as $entry) {
+                $contentType = $entry->getKey();
+                if (!$contentType instanceof ContentType) {
+                    continue;
                 }
+
+                $value = $contentType->getName() . ' (' . $entry->getCount() . ')';
+
+                $options[$value] = $contentType->identifier;
             }
         }
 
@@ -141,10 +109,8 @@ class RelatedContentFilterType extends AbstractType
 
     /**
      * Get all content type options grouped by content type groups.
-     *
-     * @return array
      */
-    protected function getAllContentTypeOptions()
+    private function getAllContentTypeOptions(): array
     {
         $groups = $this->contentTypeService->loadContentTypeGroups();
         $options = [];
@@ -154,7 +120,7 @@ class RelatedContentFilterType extends AbstractType
             $groupOptions = [];
 
             foreach ($contentTypes as $contentType) {
-                $groupOptions[$contentType->getName()] = $contentType->identifier;
+                $groupOptions[$contentType->getName() ?? ''] = $contentType->identifier;
             }
 
             $options[$group->identifier] = $groupOptions;
@@ -165,10 +131,8 @@ class RelatedContentFilterType extends AbstractType
 
     /**
      * Prepares sort options for form.
-     *
-     * @return array
      */
-    protected function getSortOptions()
+    private function getSortOptions(): array
     {
         $sortOptions = $this->sortClauseMapper->getSortOptions();
 

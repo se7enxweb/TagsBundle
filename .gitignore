@@ -1,7 +1,6 @@
 .idea/
 .tmp/
 coverage/
-extension/
 node_modules/
 /vendor/
 var/
@@ -12,4 +11,5 @@ yarn.lock
 package-lock.json
 phpunit.phar
 .php_cs.cache
+.php-cs-fixer.cache
 .phpunit.result.cache

@@ -1,29 +1,26 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Core\FieldType\Tags;
 
-use eZ\Publish\SPI\FieldType\Indexable;
-use eZ\Publish\SPI\Persistence\Content\Field;
-use eZ\Publish\SPI\Persistence\Content\Type\FieldDefinition;
-use eZ\Publish\SPI\Search;
+use Ibexa\Contracts\Core\FieldType\Indexable;
+use Ibexa\Contracts\Core\Persistence\Content\Field;
+use Ibexa\Contracts\Core\Persistence\Content\Type\FieldDefinition;
+use Ibexa\Contracts\Core\Search;
 
-class SearchField implements Indexable
+use function count;
+use function implode;
+
+final class SearchField implements Indexable
 {
-    /**
-     * Get index data for field for search backend.
-     *
-     * @param \eZ\Publish\SPI\Persistence\Content\Field $field
-     * @param \eZ\Publish\SPI\Persistence\Content\Type\FieldDefinition $fieldDefinition
-     *
-     * @return \eZ\Publish\SPI\Search\Field[]
-     */
-    public function getIndexData(Field $field, FieldDefinition $fieldDefinition)
+    public function getIndexData(Field $field, FieldDefinition $fieldDefinition): array
     {
         $tagKeywords = [];
         $parentTagIds = [];
         $tagIds = [];
 
-        if (!empty($field->value->externalData)) {
+        if (count($field->value->externalData ?? []) > 0) {
             foreach ($field->value->externalData as $tag) {
                 if (isset($tag['keywords'][$field->languageCode])) {
                     $tagKeywords[] = $tag['keywords'][$field->languageCode];
@@ -44,63 +41,48 @@ class SearchField implements Indexable
             new Search\Field(
                 'tag_keywords',
                 $tagKeywords,
-                new Search\FieldType\MultipleStringField()
+                new Search\FieldType\MultipleStringField(),
             ),
             new Search\Field(
                 'parent_tag_ids',
                 $parentTagIds,
-                new Search\FieldType\MultipleIntegerField()
+                new Search\FieldType\MultipleIntegerField(),
             ),
             new Search\Field(
                 'tag_ids',
                 $tagIds,
-                new Search\FieldType\MultipleIntegerField()
+                new Search\FieldType\MultipleIntegerField(),
             ),
             new Search\Field(
                 'tag_text',
                 implode(' ', $tagKeywords),
-                new Search\FieldType\TextField()
+                new Search\FieldType\StringField(),
             ),
             new Search\Field(
                 'fulltext',
                 implode(' ', $tagKeywords),
-                new Search\FieldType\FullTextField()
+                new Search\FieldType\FullTextField(),
             ),
         ];
     }
 
-    /**
-     * Get index field types for search backend.
-     *
-     * @return \eZ\Publish\SPI\Search\FieldType[]
-     */
-    public function getIndexDefinition()
+    public function getIndexDefinition(): array
     {
         return [
             'tag_keywords' => new Search\FieldType\MultipleStringField(),
             'parent_tag_ids' => new Search\FieldType\MultipleIntegerField(),
             'tag_ids' => new Search\FieldType\MultipleIntegerField(),
-            'tag_text' => new Search\FieldType\TextField(),
+            'tag_text' => new Search\FieldType\StringField(),
             'fulltext' => new Search\FieldType\FullTextField(),
         ];
     }
 
-    /**
-     * Get name of the default field to be used for matching.
-     *
-     * @return string
-     */
-    public function getDefaultMatchField()
+    public function getDefaultMatchField(): string
     {
         return 'tag_text';
     }
 
-    /**
-     * Get name of the default field to be used for sorting.
-     *
-     * @return string
-     */
-    public function getDefaultSortField()
+    public function getDefaultSortField(): string
     {
         return $this->getDefaultMatchField();
     }

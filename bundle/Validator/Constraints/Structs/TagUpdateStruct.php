@@ -1,23 +1,17 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Validator\Constraints\Structs;
 
 use Symfony\Component\Validator\Constraint;
 
-class TagUpdateStruct extends Constraint
+final class TagUpdateStruct extends Constraint
 {
-    /**
-     * @var string
-     */
-    public $languageCode;
+    public string $languageCode;
 
-    /**
-     * Returns the name of the class that validates this constraint.
-     *
-     * @return string
-     */
-    public function validatedBy()
+    public function validatedBy(): string
     {
-        return 'eztags_tag_update_struct';
+        return 'netgen_tags_tag_update_struct';
     }
 }

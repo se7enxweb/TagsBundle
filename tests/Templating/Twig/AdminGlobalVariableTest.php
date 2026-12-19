@@ -1,41 +1,26 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Tests\Templating\Twig;
 
+use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
 use Netgen\TagsBundle\Templating\Twig\AdminGlobalVariable;
 use PHPUnit\Framework\TestCase;
 
-class AdminGlobalVariableTest extends TestCase
+final class AdminGlobalVariableTest extends TestCase
 {
-    /**
-     * @var \Netgen\TagsBundle\Templating\Twig\AdminGlobalVariable
-     */
-    protected $adminGlobalVariable;
+    private AdminGlobalVariable $adminGlobalVariable;
 
-    /**
-     * @var string
-     */
-    protected $template;
-
-    public function setUp()
+    protected function setUp(): void
     {
-        $this->adminGlobalVariable = new AdminGlobalVariable();
-        $this->template = '@Acme/pagelayout.html.twig';
+        $this->adminGlobalVariable = new AdminGlobalVariable($this->createMock(ConfigResolverInterface::class));
     }
 
-    public function testInstanceOfGlobalAdminVariable()
+    public function testSetPageLayoutTemplate(): void
     {
-        self::assertInstanceOf(AdminGlobalVariable::class, $this->adminGlobalVariable);
-    }
+        $this->adminGlobalVariable->setPageLayoutTemplate('@Acme/pagelayout.html.twig');
 
-    public function testGetAndSetPageLayoutTemplate()
-    {
-        self::assertNull($this->adminGlobalVariable->getPageLayoutTemplate());
-
-        $this->adminGlobalVariable->setPageLayoutTemplate($this->template);
-        self::assertSame($this->template, $this->adminGlobalVariable->getPageLayoutTemplate());
-
-        $this->adminGlobalVariable->setPageLayoutTemplate();
-        self::assertNull($this->adminGlobalVariable->getPageLayoutTemplate());
+        self::assertSame('@Acme/pagelayout.html.twig', $this->adminGlobalVariable->getPageLayoutTemplate());
     }
 }

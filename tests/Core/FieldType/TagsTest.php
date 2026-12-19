@@ -1,38 +1,31 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Tests\Core\FieldType;
 
-use DateTime;
-use eZ\Publish\Core\Base\Exceptions\InvalidArgumentException;
-use eZ\Publish\Core\FieldType\Tests\FieldTypeTest;
-use eZ\Publish\Core\FieldType\ValidationError;
+use DateTimeImmutable;
+use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
+use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
+use Ibexa\Core\FieldType\ValidationError;
+use Ibexa\Tests\Core\FieldType\FieldTypeTestCase;
 use Netgen\TagsBundle\API\Repository\TagsService;
 use Netgen\TagsBundle\API\Repository\Values\Tags\Tag;
+use Netgen\TagsBundle\API\Repository\Values\Tags\TagList;
+use Netgen\TagsBundle\Core\FieldType\Tags\Type;
 use Netgen\TagsBundle\Core\FieldType\Tags\Type as TagsType;
+use Netgen\TagsBundle\Core\FieldType\Tags\Value;
 use Netgen\TagsBundle\Core\FieldType\Tags\Value as TagsValue;
 use stdClass;
 
-/**
- * Test for eztags field type.
- *
- * @group fieldType
- * @group eztags
- */
-class TagsTest extends FieldTypeTest
+use const PHP_INT_MAX;
+
+final class TagsTest extends FieldTypeTestCase
 {
     /**
-     * @var \Netgen\TagsBundle\API\Repository\TagsService|\PHPUnit_Framework_MockObject_MockObject
-     */
-    protected $tagsService;
-
-    /**
      * Returns values for TagsService::loadTag based on input value.
-     *
-     * @param array $tagIds
-     *
-     * @return \Netgen\TagsBundle\API\Repository\Values\Tags\Tag[]
      */
-    public function getTagsServiceLoadTagValues(array $tagIds)
+    public function getTagsServiceLoadTagValues(array $tagIds): TagList
     {
         $tags = [];
         foreach ($tagIds as $tagId) {
@@ -43,23 +36,26 @@ class TagsTest extends FieldTypeTest
             $tags[$tagId] = new Tag(
                 [
                     'id' => $tagId,
-                ]
+                    'parentTagId' => 0,
+                    'mainTagId' => 0,
+                    'keywords' => [],
+                    'depth' => 1,
+                    'pathString' => '/' . $tagId . '/',
+                    'path' => [$tagId],
+                    'modificationDate' => new DateTimeImmutable('@' . 1308153110),
+                    'remoteId' => '',
+                    'alwaysAvailable' => true,
+                    'mainLanguageCode' => 'eng-GB',
+                    'languageCodes' => ['eng-GB'],
+                    'prioritizedLanguageCode' => 'eng-GB',
+                ],
             );
         }
 
-        return $tags;
+        return new TagList($tags);
     }
 
-    /**
-     * Provide data sets with field settings which are considered valid by the
-     * {@see validateFieldSettings()} method.
-     *
-     * Returns an array of data provider sets with a single argument: A valid
-     * set of field settings.
-     *
-     * @return array
-     */
-    public function provideValidFieldSettings()
+    public function provideValidFieldSettings(): iterable
     {
         return [
             [
@@ -88,13 +84,7 @@ class TagsTest extends FieldTypeTest
         ];
     }
 
-    /**
-     * Provide data sets with validator configurations which are considered
-     * valid by the {@see validateValidatorConfiguration()} method.
-     *
-     * @return array
-     */
-    public function provideValidValidatorConfiguration()
+    public function provideValidValidatorConfiguration(): array
     {
         return [
             [
@@ -136,17 +126,7 @@ class TagsTest extends FieldTypeTest
         ];
     }
 
-    /**
-     * Provide data sets with field settings which are considered invalid by the
-     * {@see validateFieldSettings()} method. The method must return a
-     * non-empty array of validation error when receiving such field settings.
-     *
-     * Returns an array of data provider sets with a single argument: A valid
-     * set of field settings.
-     *
-     * @return array
-     */
-    public function provideInValidFieldSettings()
+    public function provideInValidFieldSettings(): array
     {
         return [
             [
@@ -170,15 +150,7 @@ class TagsTest extends FieldTypeTest
         ];
     }
 
-    /**
-     * Provide data sets with validator configurations which are considered
-     * invalid by the {@see validateValidatorConfiguration()} method. The
-     * method must return a non-empty array of validation errors when receiving
-     * one of the provided values.
-     *
-     * @return array
-     */
-    public function provideInvalidValidatorConfiguration()
+    public function provideInvalidValidatorConfiguration(): array
     {
         return [
             [
@@ -239,12 +211,7 @@ class TagsTest extends FieldTypeTest
         ];
     }
 
-    /**
-     * Data provider for invalid input to acceptValue().
-     *
-     * @return array
-     */
-    public function provideInvalidInputForAcceptValue()
+    public function provideInvalidInputForAcceptValue(): iterable
     {
         return [
             [
@@ -268,51 +235,40 @@ class TagsTest extends FieldTypeTest
         ];
     }
 
-    /**
-     * Data provider for valid input to acceptValue().
-     *
-     * @return array
-     */
-    public function provideValidInputForAcceptValue()
+    public function provideValidInputForAcceptValue(): iterable
     {
         return [
-            [
+            'null value' => [
                 null,
                 new TagsValue(),
             ],
-            [
+            'empty array' => [
                 [],
                 new TagsValue(),
             ],
-            [
+            'tag' => [
                 [new Tag()],
                 new TagsValue([new Tag()]),
             ],
-            [
+            'empty value' => [
                 new TagsValue(),
                 new TagsValue(),
             ],
-            [
+            'value with empty array' => [
                 new TagsValue([]),
                 new TagsValue(),
             ],
-            [
+            'value with one tag' => [
                 new TagsValue([new Tag()]),
                 new TagsValue([new Tag()]),
             ],
         ];
     }
 
-    /**
-     * Provides data sets with validator configuration and/or field settings and
-     * field value which are considered valid by the {@see validate()} method.
-     *
-     * @return array
-     */
-    public function provideValidDataForValidate()
+    public function provideValidDataForValidate(): iterable
     {
         return [
-            [
+            'no subtree limit' => [
                 [
                     'validatorConfiguration' => [
                         'TagsValueValidator' => [
@@ -322,7 +278,7 @@ class TagsTest extends FieldTypeTest
                 ],
                 new TagsValue([new Tag(['id' => 102, 'pathString' => '/2/42/102/'])]),
             ],
-            [
+            'subtree limit' => [
                 [
                     'validatorConfiguration' => [
                         'TagsValueValidator' => [
@@ -332,7 +288,7 @@ class TagsTest extends FieldTypeTest
                 ],
                 new TagsValue([new Tag(['id' => 42, 'pathString' => '/2/42/'])]),
             ],
-            [
+            'subtree limit with child tag' => [
                 [
                     'validatorConfiguration' => [
                         'TagsValueValidator' => [
@@ -342,7 +298,7 @@ class TagsTest extends FieldTypeTest
                 ],
                 new TagsValue([new Tag(['id' => 102, 'pathString' => '/2/42/102/'])]),
             ],
-            [
+            'no max tags with single tag' => [
                 [
                     'validatorConfiguration' => [
                         'TagsValueValidator' => [
@@ -352,7 +308,7 @@ class TagsTest extends FieldTypeTest
                 ],
                 new TagsValue(),
             ],
-            [
+            'no max tags with multiple tags' => [
                 [
                     'validatorConfiguration' => [
                         'TagsValueValidator' => [
@@ -362,7 +318,7 @@ class TagsTest extends FieldTypeTest
                 ],
                 new TagsValue([new Tag(), new Tag()]),
             ],
-            [
+            'max tags without tags' => [
                 [
                     'validatorConfiguration' => [
                         'TagsValueValidator' => [
@@ -372,7 +328,7 @@ class TagsTest extends FieldTypeTest
                 ],
                 new TagsValue(),
             ],
-            [
+            'max tags below limit' => [
                 [
                     'validatorConfiguration' => [
                         'TagsValueValidator' => [
@@ -382,7 +338,7 @@ class TagsTest extends FieldTypeTest
                 ],
                 new TagsValue([new Tag()]),
             ],
-            [
+            'max tags with equal limit' => [
                 [
                     'validatorConfiguration' => [
                         'TagsValueValidator' => [
@@ -395,17 +351,10 @@ class TagsTest extends FieldTypeTest
         ];
     }
 
-    /**
-     * Provides data sets with validator configuration and/or field settings,
-     * field value and corresponding validation errors returned by
-     * the {@see validate()} method.
-     *
-     * @return array
-     */
-    public function provideInvalidDataForValidate()
+    public function provideInvalidDataForValidate(): iterable
     {
         return [
-            [
+            'subtree limit with tag outside of subtree' => [
                 [
                     'validatorConfiguration' => [
                         'TagsValueValidator' => [
@@ -421,9 +370,9 @@ class TagsTest extends FieldTypeTest
                                 'pathString' => '/2/43/102/',
                                 'keywords' => ['eng-GB' => 'test'],
                                 'mainLanguageCode' => 'eng-GB',
-                            ]
+                            ],
                         ),
-                    ]
+                    ],
                 ),
                 [
                     new ValidationError(
@@ -433,11 +382,11 @@ class TagsTest extends FieldTypeTest
                             '%keyword%' => 'test',
                             '%subTreeLimit%' => 42,
                         ],
-                        'value'
+                        'value',
                     ),
                 ],
             ],
-            [
+            'max tag above limit' => [
                 [
                     'validatorConfiguration' => [
                         'TagsValueValidator' => [
@@ -453,19 +402,14 @@ class TagsTest extends FieldTypeTest
                         [
                             '%maxTags%' => 2,
                         ],
-                        'value'
+                        'value',
                     ),
                 ],
             ],
         ];
     }
 
-    /**
-     * Provide input for the toHash() method.
-     *
-     * @return array
-     */
-    public function provideInputForToHash()
+    public function provideInputForToHash(): iterable
     {
         return [
             [
@@ -480,7 +424,7 @@ class TagsTest extends FieldTypeTest
                 new TagsValue(
                     [
                         $this->getTag(),
-                    ]
+                    ],
                 ),
                 [
                     $this->getTagHash(),
@@ -489,12 +433,7 @@ class TagsTest extends FieldTypeTest
         ];
     }
 
-    /**
-     * Provide input to fromHash() method.
-     *
-     * @return array
-     */
-    public function provideInputForFromHash()
+    public function provideInputForFromHash(): iterable
     {
         return [
             [
@@ -514,90 +453,96 @@ class TagsTest extends FieldTypeTest
                         new Tag(
                             [
                                 'id' => 40,
-                            ]
+                                'parentTagId' => 0,
+                                'mainTagId' => 0,
+                                'keywords' => [],
+                                'depth' => 1,
+                                'pathString' => '/40/',
+                                'path' => [40],
+                                'modificationDate' => new DateTimeImmutable('@' . 1308153110),
+                                'remoteId' => '',
+                                'alwaysAvailable' => true,
+                                'mainLanguageCode' => 'eng-GB',
+                                'languageCodes' => ['eng-GB'],
+                                'prioritizedLanguageCode' => 'eng-GB',
+                            ],
                         ),
-                    ]
+                    ],
                 ),
             ],
         ];
     }
 
-    /**
-     * Provides data for the getName() test.
-     *
-     * @return array
-     */
-    public function provideDataForGetName()
+    public function provideDataForGetName(): array
     {
         return [
             [
                 new TagsValue(),
                 '',
+                [],
+                'eng-GB',
             ],
             [
                 new TagsValue([]),
                 '',
+                [],
+                'eng-GB',
             ],
             [
                 new TagsValue(
                     [
                         $this->getTag(),
-                    ]
+                    ],
                 ),
                 'eztags',
+                [],
+                'eng-GB',
             ],
             [
                 new TagsValue(
                     [
                         $this->getTag(),
                         $this->getTag(),
-                    ]
+                    ],
                 ),
                 'eztags, eztags',
+                [],
+                'eng-GB',
             ],
         ];
     }
 
-    /**
-     * Returns the identifier of the field type under test.
-     *
-     * @return string
-     */
-    protected function provideFieldTypeIdentifier()
+    protected function provideFieldTypeIdentifier(): string
     {
         return 'eztags';
     }
 
-    /**
-     * Returns the field type under test.
-     *
-     * @return \Netgen\TagsBundle\Core\FieldType\Tags\Type
-     */
-    protected function createFieldTypeUnderTest()
+    protected function createFieldTypeUnderTest(): Type
     {
-        $this->tagsService = $this->createMock(TagsService::class);
+        $tagsService = $this->createMock(TagsService::class);
 
-        $this->tagsService->expects(self::any())
+        $tagsService
             ->method('loadTagList')
             ->willReturnCallback([$this, 'getTagsServiceLoadTagValues']);
 
-        $tagsType = new TagsType($this->tagsService);
-        $tagsType->setEditViews(
-            [
-                'default' => ['identifier' => 'Default'],
-                'select' => ['identifier' => 'Select'],
-            ]
-        );
+        $configResolverMock = $this->createMock(ConfigResolverInterface::class);
+        $configResolverMock
+            ->method('getParameter')
+            ->with(
+                self::identicalTo('edit_views'),
+                self::identicalTo('netgen_tags'),
+            )
+            ->willReturn(
+                [
+                    'default' => ['identifier' => 'Default'],
+                    'select' => ['identifier' => 'Select'],
+                ],
+            );
 
-        return $tagsType;
+        return new TagsType($tagsService, $configResolverMock);
     }
 
-    /**
-     * Returns the settings schema expected from the field type.
-     *
-     * @return array
-     */
-    protected function getSettingsSchemaExpectation()
+    protected function getSettingsSchemaExpectation(): array
     {
         return [
             'hideRootTag' => [
@@ -611,12 +556,7 @@ class TagsTest extends FieldTypeTest
         ];
     }
 
-    /**
-     * Returns the validator configuration schema expected from the field type.
-     *
-     * @return array
-     */
-    protected function getValidatorConfigurationSchemaExpectation()
+    protected function getValidatorConfigurationSchemaExpectation(): array
     {
         return [
             'TagsValueValidator' => [
@@ -632,26 +572,16 @@ class TagsTest extends FieldTypeTest
         ];
     }
 
-    /**
-     * Returns the empty value expected from the field type.
-     *
-     * @return \Netgen\TagsBundle\Core\FieldType\Tags\Value
-     */
-    protected function getEmptyValueExpectation()
+    protected function getEmptyValueExpectation(): Value
     {
         return new TagsValue();
     }
 
     /**
      * Returns a tag for tests.
-     *
-     * @return \Netgen\TagsBundle\API\Repository\Values\Tags\Tag
      */
-    protected function getTag()
+    private function getTag(): Tag
     {
-        $modificationDate = new DateTime();
-        $modificationDate->setTimestamp(1308153110);
-
         return new Tag(
             [
                 'id' => 40,
@@ -660,21 +590,20 @@ class TagsTest extends FieldTypeTest
                 'keywords' => ['eng-GB' => 'eztags'],
                 'depth' => 3,
                 'pathString' => '/8/7/40/',
-                'modificationDate' => $modificationDate,
+                'modificationDate' => new DateTimeImmutable('@' . 1308153110),
                 'remoteId' => '182be0c5cdcd5072bb1864cdee4d3d6e',
                 'alwaysAvailable' => false,
                 'mainLanguageCode' => 'eng-GB',
                 'languageCodes' => ['eng-GB'],
-            ]
+                'prioritizedLanguageCode' => 'eng-GB',
+            ],
         );
     }
 
     /**
      * Returns a hash version of tag for tests.
-     *
-     * @return array
      */
-    protected function getTagHash()
+    private function getTagHash(): array
     {
         return [
             'id' => 40,

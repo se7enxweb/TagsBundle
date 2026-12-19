@@ -1,98 +1,65 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler\Tags;
 
-use eZ\Publish\API\Repository\Values\Content\Query\Criterion;
-use eZ\Publish\Core\Persistence\Database\SelectQuery;
-use eZ\Publish\Core\Search\Legacy\Content\Common\Gateway\CriteriaConverter;
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Query\QueryBuilder;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\CriterionInterface;
+use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriteriaConverter;
 use Netgen\TagsBundle\API\Repository\Values\Content\Query\Criterion\TagId as TagIdCriterion;
 use Netgen\TagsBundle\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler\Tags;
 
-/**
- * Tag ID criterion handler.
- */
-class TagId extends Tags
+final class TagId extends Tags
 {
-    /**
-     * Check if this criterion handler accepts to handle the given criterion.
-     *
-     * @param \eZ\Publish\API\Repository\Values\Content\Query\Criterion $criterion
-     *
-     * @return bool
-     */
-    public function accept(Criterion $criterion)
+    public function accept(CriterionInterface $criterion): bool
     {
         return $criterion instanceof TagIdCriterion;
     }
 
     /**
-     * Generate query expression for a Criterion this handler accepts.
-     *
-     * accept() must be called before calling this method.
-     *
-     * @param \eZ\Publish\Core\Search\Legacy\Content\Common\Gateway\CriteriaConverter $converter
-     * @param \eZ\Publish\Core\Persistence\Database\SelectQuery $query
-     * @param \eZ\Publish\API\Repository\Values\Content\Query\Criterion $criterion
-     * @param array $fieldFilters
-     *
-     * @return \eZ\Publish\Core\Persistence\Database\Expression
+     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion $criterion
      */
-    public function handle(CriteriaConverter $converter, SelectQuery $query, Criterion $criterion, array $fieldFilters = null)
+    public function handle(CriteriaConverter $converter, QueryBuilder $queryBuilder, CriterionInterface $criterion, array $languageSettings): string
     {
-        $subSelect = $query->subSelect();
+        $subSelect = $this->connection->createQueryBuilder();
         $subSelect
-            ->select($this->dbHandler->quoteColumn('id', 'ezcontentobject'))
-            ->from($this->dbHandler->quoteTable('ezcontentobject'))
+            ->select('t1.id')
+            ->from('ibexa_content', 't1')
             ->innerJoin(
-                $this->dbHandler->quoteTable('eztags_attribute_link'),
-                $subSelect->expr->lAnd(
-                    [
-                        $subSelect->expr->eq(
-                            $this->dbHandler->quoteColumn('objectattribute_version', 'eztags_attribute_link'),
-                            $this->dbHandler->quoteColumn('current_version', 'ezcontentobject')
-                        ),
-                        $subSelect->expr->eq(
-                            $this->dbHandler->quoteColumn('object_id', 'eztags_attribute_link'),
-                            $this->dbHandler->quoteColumn('id', 'ezcontentobject')
-                        ),
-                    ]
-                )
+                't1',
+                'eztags_attribute_link',
+                't2',
+                $queryBuilder->expr()->and(
+                    $queryBuilder->expr()->eq('t2.objectattribute_version', 't1.current_version'),
+                    $queryBuilder->expr()->eq('t2.object_id', 't1.id'),
+                ),
             )->where(
-                $query->expr->in(
-                    $this->dbHandler->quoteColumn('keyword_id', 'eztags_attribute_link'),
-                    $criterion->value
-                )
+                $queryBuilder->expr()->in(
+                    't2.keyword_id',
+                    $queryBuilder->createNamedParameter($criterion->value, ArrayParameterType::INTEGER),
+                ),
             );
 
         $fieldDefinitionIds = $this->getSearchableFields($criterion->target);
         if ($fieldDefinitionIds !== null) {
             $subSelect->innerJoin(
-                $this->dbHandler->quoteTable('ezcontentobject_attribute'),
-                $subSelect->expr->lAnd(
-                    [
-                        $subSelect->expr->eq(
-                            $this->dbHandler->quoteColumn('id', 'ezcontentobject_attribute'),
-                            $this->dbHandler->quoteColumn('objectattribute_id', 'eztags_attribute_link')
-                        ),
-                        $subSelect->expr->eq(
-                            $this->dbHandler->quoteColumn('version', 'ezcontentobject_attribute'),
-                            $this->dbHandler->quoteColumn('objectattribute_version', 'eztags_attribute_link')
-                        ),
-                    ]
-                )
-            );
-
-            $subSelect->where(
-                $query->expr->in(
-                    $this->dbHandler->quoteColumn('contentclassattribute_id', 'ezcontentobject_attribute'),
-                    $fieldDefinitionIds
-                )
+                't2',
+                'ibexa_content_field',
+                't3',
+                $queryBuilder->expr()->and(
+                    $queryBuilder->expr()->eq('t3.id', 't2.objectattribute_id'),
+                    $queryBuilder->expr()->eq('t3.version', 't2.objectattribute_version'),
+                ),
+            )->andWhere(
+                $queryBuilder->expr()->in(
+                    't3.content_type_field_definition_id',
+                    $queryBuilder->createNamedParameter($fieldDefinitionIds, ArrayParameterType::INTEGER),
+                ),
             );
         }
 
-        return $query->expr->in(
-            $this->dbHandler->quoteColumn('id', 'ezcontentobject'),
-            $subSelect
-        );
+        return $queryBuilder->expr()->in('c.id', $subSelect->getSQL());
     }
 }

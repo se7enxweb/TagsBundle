@@ -1,31 +1,33 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Templating\Twig;
 
-class AdminGlobalVariable
-{
-    /**
-     * @var string
-     */
-    protected $pageLayoutTemplate;
+use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
 
-    /**
-     * Sets the pagelayout template.
-     *
-     * @param string $pageLayoutTemplate
-     */
-    public function setPageLayoutTemplate($pageLayoutTemplate = null)
+final class AdminGlobalVariable
+{
+    private string $pageLayoutTemplate;
+
+    private bool $isDefault = true;
+
+    public function __construct(
+        private ConfigResolverInterface $configResolver,
+    ) {}
+
+    public function setPageLayoutTemplate(string $pageLayoutTemplate): void
     {
         $this->pageLayoutTemplate = $pageLayoutTemplate;
+        $this->isDefault = false;
     }
 
-    /**
-     * Returns the pagelayout template.
-     *
-     * @return string
-     */
-    public function getPageLayoutTemplate()
+    public function getPageLayoutTemplate(): string
     {
+        if ($this->isDefault) {
+            $this->pageLayoutTemplate = $this->configResolver->getParameter('admin.pagelayout', 'netgen_tags');
+        }
+
         return $this->pageLayoutTemplate;
     }
 }

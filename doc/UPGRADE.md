@@ -1,6 +1,43 @@
 Netgen Tags Bundle upgrade instructions
 =======================================
 
+Upgrade from 5.0 to 6.0
+-----------------------
+
+* Minimum supported version of PHP is now PHP 8.3
+* Minimum supported version of Ibexa DXP is now 5.0
+
+Upgrade from 4.0 to 5.0
+-----------------------
+
+* Minimum supported version of PHP is now PHP 7.4 or 8.0+
+* Minimum supported version of Ibexa Platform is now 4.0
+* Service name for Tags service has been renamed to `netgen_tags.api.service.tags` (old name is kept for BC)
+* Service names for all other services have been renamed to have the prefix `netgen_tags.` instead of `eztags.`
+* Namespace of all container parameters has been renamed from `eztags` to `netgen_tags`
+* `eztags_tag_url` route has been renamed to `netgen_tags.tag.url`
+* `eztags_admin` Twig global variable has been renamed to `netgen_tags_admin` 
+* Usage of the tag object with `netgen_tags_tag_keyword` Twig function has been removed
+* Property typehints have been added to all code
+
+Upgrade from 3.4 to 4.0
+-----------------------
+
+Tags Bundle 4.0 is a major release, with a number of breaking changes. Most of these breaking changes are needed for proper eZ Platform 3.0 support and they will not be listed here due to sheer number of them and the fact that they are listed in eZ Platform 3.0 upgrade instructions anyhow.
+
+* Minimum supported version of PHP is now PHP 7.3
+* Minimum supported version of eZ Platform is now 3.0
+* Most of the classes in the codebase are now `final`
+* Scalar and return typehints have been implemented
+* The entire codebase now uses strict type checking
+* Most protected properties and methods are now private
+* Tag IDs are now considered as integers across the board. No more `int|string` or `mixed` typehint
+* TagsService methods which previously returned arrays now return an instance of TagList object
+* Most of the Symfony services are now private
+* Old `ezpublish.api.service.tags` service name for Tags service has been removed. Use `eztags.api.service.tags` instead
+* Removed support for `X-Tag-ID` header in Varnish. The bundle now uses `xkey` header, just like eZ Platform
+* Using the tag object with `netgen_tags_tag_keyword` Twig function has been deprecated. Use `tag.keyword` in Twig templates instead
+
 Notes on upgrading to eZ Platform 2.2
 -------------------------------------
 
@@ -17,6 +54,11 @@ ALTER TABLE `eztags` ADD KEY `idx_eztags_keyword_id` (`keyword`(191), id);
 ALTER TABLE `eztags_keyword` DROP PRIMARY KEY;
 ALTER TABLE `eztags_keyword` ADD PRIMARY KEY (`keyword_id`, `locale`(191));
 ```
+
+Upgrade from 3.4.0 to 3.4.1
+---------------------------
+
+If using PostgreSQL, import the `bundle/Resources/sql/upgrade/postgresql/3.4/dbupdate-3.3-to-3.4.sql` script to your database. The script updates the sequence names to be inline with eZ Platform.
 
 Upgrade from 3.3 to 3.4
 -----------------------

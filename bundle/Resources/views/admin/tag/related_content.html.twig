@@ -1,13 +1,12 @@
-{% extends eztags_admin.pageLayoutTemplate %}
+{% extends netgen_tags_admin.pageLayoutTemplate %}
 
-{% trans_default_domain 'eztags_admin' %}
+{% trans_default_domain 'netgen_tags_admin' %}
 
-{% set tag_keyword = netgen_tags_tag_keyword( tag ) %}
 {% set filter_applied = filter_applied|default(false) %}
 
 {% block content %}
     <h2 class="tag-title">
-        {{ 'tag.related_content.title'|trans }}: <a href="{{ path( 'netgen_tags_admin_tag_show', {tagId: tag.id} ) }}">{{ netgen_tags_tag_keyword( tag ) }}</a>
+        {{ 'tag.related_content.title'|trans }}: <a href="{{ path('netgen_tags_admin_tag_show', {tagId: tag.id}) }}">{{ tag.keyword }}</a>
     </h2>
 
     {% if related_content|length > 0 or filter_applied %}
@@ -34,7 +33,7 @@
                 {% for content in related_content %}
                     <tr>
                         <td>{{ content.id }}</td>
-                        <td><a href="{{ path( "ez_urlalias", {"contentId": content.id} ) }}" target="_blank">{{ ez_content_name(content) }}</a></td>
+                        <td><a href="{{ path('ibexa.url.alias', {'contentId': content.id}) }}" target="_blank">{{ content.name }}</a></td>
                         <td>{{ content.modificationDate|date }}</td>
                         <td>{{ netgen_tags_content_type_name(content.contentTypeId) }}</td>
                     </tr>
@@ -43,7 +42,7 @@
         </table>
 
         {% if related_content.haveToPaginate() %}
-            {{ pagerfanta( related_content, 'eztags_admin' ) }}
+            {{ pagerfanta(related_content, 'netgen_tags_admin') }}
         {% endif %}
     {% endif %}
 {% endblock %}

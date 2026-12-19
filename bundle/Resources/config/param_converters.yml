@@ -1,8 +1,0 @@
-services:
-    eztags.param_converter.tag:
-        class: Netgen\TagsBundle\ParamConverter\TagParamConverter
-        public: false
-        arguments:
-            - "@eztags.api.service.tags"
-        tags:
-            - { name: request.param_converter, priority: 0 }

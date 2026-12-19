@@ -1,166 +1,182 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Tests\API\Repository\SetupFactory;
 
-use eZ\Publish\API\Repository\Tests\SetupFactory\Legacy as BaseLegacy;
-use eZ\Publish\Core\Base\ServiceContainer;
+use Doctrine\DBAL\Connection;
+use Ibexa\Bundle\Core\DependencyInjection\Security\PolicyProvider\PoliciesConfigBuilder;
+use Ibexa\Contracts\Core\Test\Persistence\Fixture;
+use Ibexa\Contracts\Core\Test\Persistence\Fixture\FixtureImporter;
+use Ibexa\Contracts\Core\Test\Persistence\Fixture\PhpArrayFileFixture;
+use Ibexa\Contracts\Core\Test\Repository\SetupFactory\Legacy as BaseLegacy;
+use Ibexa\Core\Base\Container\Compiler\Search\FieldRegistryPass;
+use Netgen\TagsBundle\API\Repository\TagsService as APITagsService;
 use Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase;
 use Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\ExceptionConversion;
 use Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Handler;
 use Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Mapper;
+use Netgen\TagsBundle\Core\Repository\TagsMapper;
 use Netgen\TagsBundle\Core\Repository\TagsService;
+use Netgen\TagsBundle\DependencyInjection\Compiler\DefaultStorageEnginePass;
+use Netgen\TagsBundle\DependencyInjection\Security\PolicyProvider\TagsPolicyProvider;
+use Symfony\Component\Config\FileLocator;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Loader\YamlFileLoader;
+
+use function array_filter;
+use function file_get_contents;
+use function preg_split;
 
 /**
  * A Test Factory is used to setup the infrastructure for a tests, based on a
  * specific repository implementation to test.
  */
-class Legacy extends BaseLegacy
+final class Legacy extends BaseLegacy
 {
     /**
      * Initial data for eztags field type.
-     *
-     * @var array
      */
-    protected static $tagsInitialData;
+    private static Fixture $tagsInitialData;
 
-    /**
-     * Returns the service container used for initialization of the repository.
-     *
-     * @return \eZ\Publish\Core\Base\ServiceContainer
-     */
-    public function getServiceContainer()
-    {
-        /** @var \Symfony\Component\DependencyInjection\Loader\YamlFileLoader $loader */
-        $loader = null;
-
-        if (!isset(self::$serviceContainer)) {
-            $config = include __DIR__ . '/../../../../vendor/ezsystems/ezpublish-kernel/config.php';
-            $installDir = $config['install_dir'];
-
-            /** @var \Symfony\Component\DependencyInjection\ContainerBuilder $containerBuilder */
-            $containerBuilder = include $config['container_builder_path'];
-
-            $loader->load('search_engines/legacy.yml');
-            $loader->load('tests/integration_legacy.yml');
-            $loader->load(__DIR__ . '/../../../../bundle/Resources/config/papi.yml');
-            $loader->load(__DIR__ . '/../../../../bundle/Resources/config/limitations.yml');
-            $loader->load(__DIR__ . '/../../../../bundle/Resources/config/fieldtypes.yml');
-            $loader->load(__DIR__ . '/../../../../bundle/Resources/config/persistence.yml');
-            $loader->load(__DIR__ . '/../../../../bundle/Resources/config/storage/doctrine.yml');
-            $loader->load(__DIR__ . '/../../../../bundle/Resources/config/storage/cache_disabled.yml');
-            $loader->load(__DIR__ . '/../../../../bundle/Resources/config/search/legacy.yml');
-
-            $loader->load(__DIR__ . '/../../../../tests/settings/settings.yml');
-            $loader->load(__DIR__ . '/../../../../tests/settings/integration/legacy.yml');
-
-            $containerBuilder->setParameter(
-                'legacy_dsn',
-                self::$dsn
-            );
-
-            self::$serviceContainer = new ServiceContainer(
-                $containerBuilder,
-                $installDir,
-                $config['cache_dir'],
-                true,
-                true
-            );
-        }
-
-        return self::$serviceContainer;
-    }
+    private Connection $connection;
 
     /**
      * Returns a configured tags service for testing.
-     *
-     * @param bool $initializeFromScratch if the back end should be initialized
-     *                                    from scratch or re-used
-     *
-     * @return \Netgen\TagsBundle\API\Repository\TagsService
      */
-    public function getTagsService($initializeFromScratch = true)
+    public function getTagsService(bool $initializeFromScratch = true): APITagsService
     {
         $repository = $this->getRepository($initializeFromScratch);
 
-        $languageHandler = $this->getServiceContainer()->get('ezpublish.spi.persistence.legacy.language.handler');
-        $languageMaskGenerator = $this->getServiceContainer()->get('ezpublish.persistence.legacy.language.mask_generator');
+        /** @var \Ibexa\Contracts\Core\Persistence\Content\Language\Handler $languageHandler */
+        $languageHandler = $this->getServiceContainer()->get('netgen_tags.ibexa.spi.persistence.legacy.language.handler');
+
+        /** @var \Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator $languageMaskGenerator */
+        $languageMaskGenerator = $this->getServiceContainer()->get('netgen_tags.ibexa.persistence.legacy.language.mask_generator');
 
         $tagsHandler = new Handler(
             new ExceptionConversion(
                 new DoctrineDatabase(
-                    $this->getDatabaseHandler(),
+                    $this->getDatabaseConnection(),
                     $languageHandler,
-                    $languageMaskGenerator
-                )
+                    $languageMaskGenerator,
+                ),
             ),
             new Mapper(
                 $languageHandler,
-                $languageMaskGenerator
-            )
+                $languageMaskGenerator,
+            ),
         );
 
         return new TagsService(
             $repository,
             $tagsHandler,
-            $languageHandler
+            new TagsMapper($languageHandler),
         );
     }
 
-    /**
-     * Returns statements to be executed after data insert.
-     *
-     * @return string[]
-     */
-    protected function getPostInsertStatements()
+    public function insertData(): void
     {
-        $statements = parent::getPostInsertStatements();
+        parent::insertData();
 
-        if (self::$db === 'pgsql') {
-            $setvalPath = __DIR__ . '/../../../_fixtures/schema/setval.pgsql.sql';
+        $connection = $this->getDatabaseConnection();
 
-            return array_merge($statements, array_filter(preg_split('(;\\s*$)m', file_get_contents($setvalPath))));
+        $fixtureImporter = new FixtureImporter($connection);
+        $fixtureImporter->import($this->getInitialTagsDataFixture());
+
+        $this->execPostInsertStatements();
+    }
+
+    protected function externalBuildContainer(ContainerBuilder $containerBuilder): void
+    {
+        $loader = new YamlFileLoader(
+            $containerBuilder,
+            new FileLocator(__DIR__ . '/../../../../'),
+        );
+
+        // Netgen Tags config
+        $loader->load('bundle/Resources/config/papi.yaml');
+        $loader->load('bundle/Resources/config/limitations.yaml');
+        $loader->load('bundle/Resources/config/fieldtypes.yaml');
+        $loader->load('bundle/Resources/config/persistence.yaml');
+        $loader->load('bundle/Resources/config/storage/doctrine.yaml');
+        $loader->load('bundle/Resources/config/storage/cache_disabled.yaml');
+        $loader->load('bundle/Resources/config/search/legacy.yaml');
+
+        $loader->load('tests/settings/settings.yaml');
+        $loader->load('tests/settings/integration/legacy.yaml');
+
+        $containerBuilder->addCompilerPass(new FieldRegistryPass());
+        $containerBuilder->addCompilerPass(new DefaultStorageEnginePass());
+
+        $policiesBuilder = new PoliciesConfigBuilder($containerBuilder);
+        $tagsPolicyProvider = new TagsPolicyProvider();
+        $tagsPolicyProvider->addPolicies($policiesBuilder);
+    }
+
+    protected function execPostInsertStatements(): void
+    {
+        if (self::$db !== 'pgsql') {
+            return;
         }
 
-        return $statements;
-    }
+        $setValPath = __DIR__ . '/../../../_fixtures/schema/setval.postgresql.sql';
 
-    /**
-     * Returns the initial database data.
-     *
-     * @return array
-     */
-    protected function getInitialData()
-    {
-        parent::getInitialData();
+        $queries = preg_split('(;\s*$)m', (string) file_get_contents($setValPath));
 
-        if (!isset(self::$tagsInitialData)) {
-            self::$tagsInitialData = include __DIR__ . '/../../../_fixtures/tags_tree.php';
-            self::$initialData = array_merge(self::$initialData, self::$tagsInitialData);
+        if (!is_array($queries)) {
+            return;
         }
 
-        return self::$initialData;
+        foreach ($queries as $query) {
+            $this->getDatabaseConnection()->executeStatement($query);
+        }
     }
 
-    /**
-     * Returns the database schema as an array of SQL statements.
-     *
-     * @return string[]
-     */
-    protected function getTagsSchemaStatements()
+    protected function getInitialTagsDataFixture(): Fixture
     {
-        $tagsSchemaPath = __DIR__ . '/../../../_fixtures/schema/schema.' . self::$db . '.sql';
+        self::$tagsInitialData ??= new PhpArrayFileFixture(
+            __DIR__ . '/../../../_fixtures/tags_tree.php',
+        );
 
-        return array_filter(preg_split('(;\\s*$)m', file_get_contents($tagsSchemaPath)));
+        return self::$tagsInitialData;
     }
 
-    /**
-     * Initializes the database schema.
-     */
-    protected function initializeSchema()
+    protected function initializeSchema(): void
     {
         parent::initializeSchema();
 
         $statements = $this->getTagsSchemaStatements();
-        $this->applyStatements($statements);
+
+        foreach ($statements as $statement) {
+            $this->getDatabaseConnection()->executeStatement($statement);
+        }
+    }
+
+    /**
+     * Returns the database schema as an array of SQL statements.
+     */
+    private function getTagsSchemaStatements(): array
+    {
+        $tagsSchemaPath = __DIR__ . '/../../../_fixtures/schema/schema.' . self::$db . '.sql';
+
+        $queries = preg_split('(;\s*$)m', (string) file_get_contents($tagsSchemaPath));
+
+        if (!is_array($queries)) {
+            return [];
+        }
+
+        return array_filter($queries, static fn (?string $query): bool => $query !== null && $query !== '');
+    }
+
+    private function getDatabaseConnection(): Connection
+    {
+        if (!isset($this->connection)) {
+            /** @var \Doctrine\DBAL\Connection $connection */
+            $connection = $this->getServiceContainer()->get('ibexa.persistence.connection');
+            $this->connection = $connection;
+        }
+
+        return $this->connection;
     }
 }

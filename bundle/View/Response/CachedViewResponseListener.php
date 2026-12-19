@@ -1,67 +1,40 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\View\Response;
 
-use Netgen\TagsBundle\View\CachableView;
+use FOS\HttpCache\ResponseTagger;
+use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
 use Netgen\TagsBundle\View\TagView;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
-use Symfony\Component\HttpKernel\Event\FilterResponseEvent;
+use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 
-class CachedViewResponseListener implements EventSubscriberInterface
+final class CachedViewResponseListener implements EventSubscriberInterface
 {
-    /**
-     * @var bool
-     */
-    protected $enableViewCache;
+    public function __construct(
+        private ResponseTagger $responseTagger,
+        private ConfigResolverInterface $configResolver,
+    ) {}
 
-    /**
-     * @var bool
-     */
-    protected $enableTtlCache;
-
-    /**
-     * @var int
-     */
-    protected $defaultTtl;
-
-    /**
-     * Constructor.
-     *
-     * @param bool $enableViewCache
-     * @param bool $enableTtlCache
-     * @param int $defaultTtl
-     */
-    public function __construct($enableViewCache, $enableTtlCache, $defaultTtl)
-    {
-        $this->enableViewCache = $enableViewCache;
-        $this->enableTtlCache = $enableTtlCache;
-        $this->defaultTtl = $defaultTtl;
-    }
-
-    /**
-     * Returns an array of event names this subscriber wants to listen to.
-     *
-     * @return array The event names to listen to
-     */
-    public static function getSubscribedEvents()
+    public static function getSubscribedEvents(): array
     {
         return [KernelEvents::RESPONSE => ['configureCache', 10]];
     }
 
     /**
      * Configures the caching headers on tag view.
-     *
-     * @param \Symfony\Component\HttpKernel\Event\FilterResponseEvent $event
      */
-    public function configureCache(FilterResponseEvent $event)
+    public function configureCache(ResponseEvent $event): void
     {
         $view = $event->getRequest()->attributes->get('view');
-        if (!$view instanceof CachableView || !$view instanceof TagView) {
+        if (!$view instanceof TagView) {
             return;
         }
 
-        if (!$this->enableViewCache || !$view->isCacheEnabled()) {
+        $cacheEnabled = (bool) $this->configResolver->getParameter('tag_view.cache', 'netgen_tags');
+        if (!$cacheEnabled || !$view->isCacheEnabled()) {
             return;
         }
 
@@ -69,10 +42,11 @@ class CachedViewResponseListener implements EventSubscriberInterface
         $response = $event->getResponse();
 
         $response->setPublic();
-        $response->headers->set('X-Tag-Id', $tag->id, false);
+        $this->responseTagger->addTags(['ngtags-tag-' . $tag->id]);
 
-        if ($this->enableTtlCache && !$response->headers->hasCacheControlDirective('s-maxage')) {
-            $response->setSharedMaxAge($this->defaultTtl);
+        $ttlCacheEnabled = (bool) $this->configResolver->getParameter('tag_view.ttl_cache', 'netgen_tags');
+        if ($ttlCacheEnabled && !$response->headers->hasCacheControlDirective('s-maxage')) {
+            $response->setSharedMaxAge($this->configResolver->getParameter('tag_view.default_ttl', 'netgen_tags'));
         }
     }
 }

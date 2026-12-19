@@ -1,144 +1,105 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Tests\Templating\Twig\Extension;
 
-use eZ\Publish\API\Repository\Values\Content\Language;
-use eZ\Publish\Core\Base\Exceptions\NotFoundException;
-use eZ\Publish\Core\Helper\TranslationHelper;
-use eZ\Publish\Core\Repository\ContentTypeService;
-use eZ\Publish\Core\Repository\LanguageService;
-use eZ\Publish\Core\Repository\Values\ContentType\ContentType;
+use Ibexa\Contracts\Core\Repository\Values\Content\Language;
+use Ibexa\Core\Base\Exceptions\NotFoundException;
+use Ibexa\Core\Repository\ContentTypeService;
+use Ibexa\Core\Repository\LanguageService;
+use Ibexa\Core\Repository\Values\ContentType\ContentType;
 use Netgen\TagsBundle\API\Repository\Values\Tags\Tag;
 use Netgen\TagsBundle\Core\Repository\TagsService;
 use Netgen\TagsBundle\Templating\Twig\Extension\NetgenTagsRuntime;
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class NetgenTagsRuntimeTest extends TestCase
+final class NetgenTagsRuntimeTest extends TestCase
 {
-    /**
-     * @var \Netgen\TagsBundle\Templating\Twig\Extension\NetgenTagsRuntime
-     */
-    protected $runtime;
+    private NetgenTagsRuntime $runtime;
 
-    /**
-     * @var \PHPUnit_Framework_MockObject_MockObject
-     */
-    protected $tagsService;
+    private MockObject&TagsService $tagsService;
 
-    /**
-     * @var \PHPUnit_Framework_MockObject_MockObject
-     */
-    protected $translationHelper;
+    private MockObject&LanguageService $languageService;
 
-    /**
-     * @var \PHPUnit_Framework_MockObject_MockObject
-     */
-    protected $languageService;
+    private MockObject&ContentTypeService $contentTypeService;
 
-    /**
-     * @var \PHPUnit_Framework_MockObject_MockObject
-     */
-    protected $contentTypeService;
+    private Tag $tag;
 
-    /**
-     * @var \Netgen\TagsBundle\API\Repository\Values\Tags\Tag
-     */
-    protected $tag;
+    private ContentType $contentType;
 
-    /**
-     * @var \eZ\Publish\Core\Repository\Values\ContentType\ContentType
-     */
-    protected $contentType;
-
-    public function setUp()
+    protected function setUp(): void
     {
         $this->tagsService = $this->getMockBuilder(TagsService::class)
             ->disableOriginalConstructor()
-            ->setMethods(['loadTag'])
-            ->getMock();
-
-        $this->translationHelper = $this->getMockBuilder(TranslationHelper::class)
-            ->disableOriginalConstructor()
-            ->setMethods(['getTranslatedByMethod'])
+            ->onlyMethods(['loadTag'])
             ->getMock();
 
         $this->languageService = $this->getMockBuilder(LanguageService::class)
             ->disableOriginalConstructor()
-            ->setMethods(['loadLanguage'])
+            ->onlyMethods(['loadLanguage'])
             ->getMock();
 
         $this->contentTypeService = $this->getMockBuilder(ContentTypeService::class)
             ->disableOriginalConstructor()
-            ->setMethods(['loadContentType'])
+            ->onlyMethods(['loadContentType'])
             ->getMock();
 
         $this->runtime = new NetgenTagsRuntime(
             $this->tagsService,
-            $this->translationHelper,
             $this->languageService,
-            $this->contentTypeService
+            $this->contentTypeService,
         );
 
-        $this->tag = new Tag();
+        $this->tag = new Tag(
+            [
+                'keywords' => [
+                    'eng-GB' => 'default',
+                    'cro-HR' => 'translated',
+                ],
+                'mainLanguageCode' => 'eng-GB',
+                'prioritizedLanguageCode' => 'cro-HR',
+            ],
+        );
+
         $this->contentType = new ContentType(['names' => ['eng-GB' => 'Translated name']]);
     }
 
-    public function testInstanceOfTwigExtension()
+    public function testGetTagKeywordWithNotFoundException(): void
     {
-        self::assertInstanceOf(NetgenTagsRuntime::class, $this->runtime);
-    }
-
-    public function testGetTagKeywordWithNotFoundException()
-    {
-        $this->tagsService->expects(self::once())
+        $this->tagsService
+            ->expects(self::once())
             ->method('loadTag')
             ->willThrowException(new NotFoundException('tag', 'tag'));
 
         self::assertEmpty($this->runtime->getTagKeyword(1));
     }
 
-    public function testGetTagKeywordWithNonTagArgument()
+    public function testGetTagKeywordWithNonTagArgument(): void
     {
         $translated = 'translated';
 
-        $this->tagsService->expects(self::once())
+        $this->tagsService
+            ->expects(self::once())
             ->method('loadTag')
             ->willReturn($this->tag);
-
-        $this->translationHelper->expects(self::once())
-            ->method('getTranslatedByMethod')
-            ->with($this->tag)
-            ->willReturn($translated);
 
         self::assertSame($translated, $this->runtime->getTagKeyword(1));
     }
 
-    public function testGetTagKeywordWithTagArgument()
-    {
-        $translated = 'translated';
-
-        $this->tagsService->expects(self::never())
-            ->method('loadTag');
-
-        $this->translationHelper->expects(self::once())
-            ->method('getTranslatedByMethod')
-            ->with($this->tag)
-            ->willReturn($translated);
-
-        self::assertSame($translated, $this->runtime->getTagKeyword($this->tag));
-    }
-
-    public function testGetLanguageName()
+    public function testGetLanguageName(): void
     {
         $language = new Language(
             [
                 'id' => 123,
-                'languageCode' => 'eng-EU',
+                'languageCode' => 'eng-GB',
                 'name' => 'English',
-            ]
+            ],
         );
 
-        $this->languageService->expects(self::once())
+        $this->languageService
+            ->expects(self::once())
             ->method('loadLanguage')
             ->with($language->languageCode)
             ->willReturn($language);
@@ -148,33 +109,32 @@ class NetgenTagsRuntimeTest extends TestCase
         self::assertSame($language->name, $name);
     }
 
-    public function testGetContentTypeNameWithNotFoundException()
+    public function testGetContentTypeNameWithNotFoundException(): void
     {
-        $contentType = 'content_type';
-
-        $this->contentTypeService->expects(self::once())
+        $this->contentTypeService
+            ->expects(self::once())
             ->method('loadContentType')
-            ->with($contentType)
-            ->willThrowException(new NotFoundException($contentType, $contentType));
+            ->with(42)
+            ->willThrowException(new NotFoundException('content type', 42));
 
-        self::assertEmpty($this->runtime->getContentTypeName('content_type'));
+        self::assertEmpty($this->runtime->getContentTypeName(42));
     }
 
-    public function testGetContentTypeNameWithNonContentTypeAsArgument()
+    public function testGetContentTypeNameWithNonContentTypeAsArgument(): void
     {
-        $contentType = 'content_type';
-
-        $this->contentTypeService->expects(self::once())
+        $this->contentTypeService
+            ->expects(self::once())
             ->method('loadContentType')
-            ->with($contentType)
+            ->with(42)
             ->willReturn($this->contentType);
 
-        self::assertSame('Translated name', $this->runtime->getContentTypeName('content_type'));
+        self::assertSame('Translated name', $this->runtime->getContentTypeName(42));
     }
 
-    public function testGetContentTypeNameWithContentTypeAsArgument()
+    public function testGetContentTypeNameWithContentTypeAsArgument(): void
     {
-        $this->contentTypeService->expects(self::never())
+        $this->contentTypeService
+            ->expects(self::never())
             ->method('loadContentType');
 
         self::assertSame('Translated name', $this->runtime->getContentTypeName($this->contentType));

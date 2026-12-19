@@ -1,16 +1,16 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Tests\API\Repository\Values\User\Limitation;
 
-use eZ\Publish\API\Repository\Tests\Values\User\Limitation\BaseLimitationTest;
+use Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException;
+use Ibexa\Tests\Integration\Core\Repository\Values\User\Limitation\BaseLimitationTestCase;
 use Netgen\TagsBundle\API\Repository\Values\User\Limitation\TagLimitation;
 
-class TagLimitationTest extends BaseLimitationTest
+final class TagLimitationTest extends BaseLimitationTestCase
 {
-    /**
-     * Test for the TagLimitation that allows access.
-     */
-    public function testTagLimitationAllow()
+    public function testTagLimitationAllow(): void
     {
         $repository = $this->getRepository();
 
@@ -24,29 +24,30 @@ class TagLimitationTest extends BaseLimitationTest
         $roleService = $repository->getRoleService();
 
         $role = $roleService->createRole($roleService->newRoleCreateStruct('Tags editor'));
-        $roleService->publishRoleDraft($role);
-        $role = $roleService->loadRole($role->id);
 
         $policyCreateStruct = $roleService->newPolicyCreateStruct('tags', 'add');
         $policyCreateStruct->addLimitation(
             new TagLimitation(
                 [
                     'limitationValues' => [47],
-                ]
-            )
+                ],
+            ),
         );
 
-        $role = $roleService->addPolicy($role, $policyCreateStruct);
+        $role = $roleService->addPolicyByRoleDraft($role, $policyCreateStruct);
 
         $policyCreateStruct = $roleService->newPolicyCreateStruct('tags', 'read');
-        $role = $roleService->addPolicy($role, $policyCreateStruct);
+        $role = $roleService->addPolicyByRoleDraft($role, $policyCreateStruct);
+
+        $roleService->publishRoleDraft($role);
+        $role = $roleService->loadRole($role->id);
 
         $roleService->assignRoleToUser($role, $user);
-        $repository->setCurrentUser($user);
+        $repository->getPermissionResolver()->setCurrentUserReference($user);
 
         $tagCreateStruct = $tagsService->newTagCreateStruct(
             $tagsService->loadTag(47)->id,
-            'eng-GB'
+            'eng-GB',
         );
         $tagCreateStruct->setKeyword('netgen', 'eng-GB');
 
@@ -56,17 +57,14 @@ class TagLimitationTest extends BaseLimitationTest
 
         self::assertSame(
             'netgen',
-            $createdTag->getKeyword('eng-GB')
+            $createdTag->getKeyword('eng-GB'),
         );
     }
 
-    /**
-     * Test for the TagLimitation that forbids access.
-     *
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     */
-    public function testTagLimitationForbid()
+    public function testTagLimitationForbid(): void
     {
+        $this->expectException(UnauthorizedException::class);
+
         $repository = $this->getRepository();
 
         /** @var \Netgen\TagsBundle\Tests\API\Repository\SetupFactory\Legacy $setupFactory */
@@ -79,28 +77,29 @@ class TagLimitationTest extends BaseLimitationTest
         $roleService = $repository->getRoleService();
 
         $role = $roleService->createRole($roleService->newRoleCreateStruct('Tags editor'));
-        $roleService->publishRoleDraft($role);
-        $role = $roleService->loadRole($role->id);
 
         $policyCreateStruct = $roleService->newPolicyCreateStruct('tags', 'add');
         $policyCreateStruct->addLimitation(
             new TagLimitation(
                 [
                     'limitationValues' => [47, 48],
-                ]
-            )
+                ],
+            ),
         );
-        $role = $roleService->addPolicy($role, $policyCreateStruct);
+        $role = $roleService->addPolicyByRoleDraft($role, $policyCreateStruct);
 
         $policyCreateStruct = $roleService->newPolicyCreateStruct('tags', 'read');
-        $role = $roleService->addPolicy($role, $policyCreateStruct);
+        $role = $roleService->addPolicyByRoleDraft($role, $policyCreateStruct);
+
+        $roleService->publishRoleDraft($role);
+        $role = $roleService->loadRole($role->id);
 
         $roleService->assignRoleToUser($role, $user);
-        $repository->setCurrentUser($user);
+        $repository->getPermissionResolver()->setCurrentUserReference($user);
 
         $tagCreateStruct = $tagsService->newTagCreateStruct(
             $tagsService->loadTag(50)->id,
-            'eng-GB'
+            'eng-GB',
         );
         $tagCreateStruct->setKeyword('netgen', 'eng-GB');
 

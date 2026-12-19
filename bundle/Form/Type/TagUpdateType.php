@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Form\Type;
 
 use Netgen\TagsBundle\API\Repository\Values\Tags\Tag;
@@ -10,12 +12,9 @@ use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\Options;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
-class TagUpdateType extends AbstractType
+final class TagUpdateType extends AbstractType
 {
-    /**
-     * {@inheritdoc}
-     */
-    public function configureOptions(OptionsResolver $resolver)
+    public function configureOptions(OptionsResolver $resolver): void
     {
         parent::configureOptions($resolver);
 
@@ -26,32 +25,24 @@ class TagUpdateType extends AbstractType
             ->setDefaults(
                 [
                     'data_class' => TagUpdateStruct::class,
-                    'constraints' => static function (Options $options) {
-                        return [
-                            new TagUpdateStructConstraint(
-                                [
-                                    'payload' => $options['tag'],
-                                    'languageCode' => $options['languageCode'],
-                                ]
-                            ),
-                        ];
-                    },
-                ]
+                    'constraints' => static fn (Options $options): array => [
+                        new TagUpdateStructConstraint(
+                            [
+                                'payload' => $options['tag'],
+                                'languageCode' => $options['languageCode'],
+                            ],
+                        ),
+                    ],
+                ],
             );
     }
 
-    /**
-     * {@inheritdoc}
-     */
-    public function buildForm(FormBuilderInterface $builder, array $options)
+    public function buildForm(FormBuilderInterface $builder, array $options): void
     {
         $builder->setDataMapper(new TagUpdateStructDataMapper($options['languageCode']));
     }
 
-    /**
-     * {@inheritdoc}
-     */
-    public function getParent()
+    public function getParent(): string
     {
         return TagType::class;
     }

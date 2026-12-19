@@ -1,23 +1,17 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Validator\Constraints;
 
 use Symfony\Component\Validator\Constraint;
 
-class RemoteId extends Constraint
+final class RemoteId extends Constraint
 {
-    /**
-     * @var string
-     */
-    public $message = 'eztags.remote_id.remote_id_exists';
+    public string $message = 'netgen_tags.remote_id.remote_id_exists';
 
-    /**
-     * Returns the name of the class that validates this constraint.
-     *
-     * @return string
-     */
-    public function validatedBy()
+    public function validatedBy(): string
     {
-        return 'eztags_remote_id';
+        return 'netgen_tags_remote_id';
     }
 }

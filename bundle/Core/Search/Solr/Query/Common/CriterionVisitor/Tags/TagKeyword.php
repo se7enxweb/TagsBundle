@@ -1,48 +1,39 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Core\Search\Solr\Query\Common\CriterionVisitor\Tags;
 
-use eZ\Publish\API\Repository\Values\Content\Query\Criterion;
-use eZ\Publish\API\Repository\Values\Content\Query\Criterion\Operator;
-use eZ\Publish\Core\Base\Exceptions\InvalidArgumentException;
-use EzSystems\EzPlatformSolrSearchEngine\Query\CriterionVisitor;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\Operator;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\CriterionInterface;
+use Ibexa\Contracts\Solr\Query\CriterionVisitor;
+use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
 use Netgen\TagsBundle\API\Repository\Values\Content\Query\Criterion\TagKeyword as APITagKeyword;
 use Netgen\TagsBundle\Core\Search\Solr\Query\Common\CriterionVisitor\Tags;
 
-class TagKeyword extends Tags
+use function count;
+use function implode;
+
+final class TagKeyword extends Tags
 {
-    /**
-     * Check if visitor is applicable to current criterion.
-     *
-     * @param \eZ\Publish\API\Repository\Values\Content\Query\Criterion $criterion
-     *
-     * @return bool
-     */
-    public function canVisit(Criterion $criterion)
+    public function canVisit(CriterionInterface $criterion): bool
     {
         return $criterion instanceof APITagKeyword;
     }
 
     /**
-     * Map field value to a proper Solr representation.
-     *
-     * @param \eZ\Publish\API\Repository\Values\Content\Query\Criterion $criterion
-     * @param \EzSystems\EzPlatformSolrSearchEngine\Query\CriterionVisitor $subVisitor
-     *
-     * @throws \eZ\Publish\Core\Base\Exceptions\InvalidArgumentException If no searchable fields are found for the given criterion target
-     *
-     * @return string
+     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion $criterion
      */
-    public function visit(Criterion $criterion, CriterionVisitor $subVisitor = null)
+    public function visit(CriterionInterface $criterion, ?CriterionVisitor $subVisitor = null): string
     {
         $criterion->value = (array) $criterion->value;
         $searchFields = $this->getSearchFields($criterion);
         $isLikeOperator = $criterion->operator === Operator::LIKE;
 
-        if (empty($searchFields)) {
+        if (count($searchFields) === 0) {
             throw new InvalidArgumentException(
                 '$criterion->target',
-                "No searchable fields found for the given criterion target '{$criterion->target}'."
+                "No searchable fields found for the given criterion target '{$criterion->target}'.",
             );
         }
 
@@ -51,9 +42,9 @@ class TagKeyword extends Tags
             foreach ($criterion->value as $value) {
                 $preparedValue = $this->escapeQuote(
                     $this->toString(
-                        $this->mapSearchFieldValue($value, $fieldType)
+                        $this->mapSearchFieldValue($value, $fieldType),
                     ),
-                    true
+                    true,
                 );
 
                 if ($isLikeOperator) {

@@ -1,42 +1,26 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Tests\API\Repository\FieldType;
 
-use DateTime;
-use eZ\Publish\API\Repository\Tests\FieldType\BaseIntegrationTest;
-use eZ\Publish\API\Repository\Values\Content\Field;
-use eZ\Publish\Core\Base\Exceptions\InvalidArgumentType;
+use DateTimeImmutable;
+use Ibexa\Contracts\Core\Repository\Values\Content\Field;
+use Ibexa\Core\Base\Exceptions\InvalidArgumentType;
+use Ibexa\Tests\Integration\Core\Repository\FieldType\BaseIntegrationTestCase;
 use Netgen\TagsBundle\API\Repository\Values\Tags\Tag;
 use Netgen\TagsBundle\Core\FieldType\Tags\Type;
 use Netgen\TagsBundle\Core\FieldType\Tags\Value as TagsValue;
-use PHPUnit\Framework\Assert;
-use PHPUnit\Framework\Constraint\TraversableContains;
 use stdClass;
 
-/**
- * Integration test for eztags field type.
- *
- * @group integration
- * @group field-type
- */
-class TagsIntegrationTest extends BaseIntegrationTest
+final class TagsIntegrationTest extends BaseIntegrationTestCase
 {
-    /**
-     * Get name of tested field type.
-     *
-     * @return string
-     */
-    public function getTypeName()
+    public function getTypeName(): string
     {
         return 'eztags';
     }
 
-    /**
-     * Get expected settings schema.
-     *
-     * @return array
-     */
-    public function getSettingsSchema()
+    public function getSettingsSchema(): array
     {
         return [
             'hideRootTag' => [
@@ -50,12 +34,7 @@ class TagsIntegrationTest extends BaseIntegrationTest
         ];
     }
 
-    /**
-     * Get expected validator schema.
-     *
-     * @return array
-     */
-    public function getValidatorSchema()
+    public function getValidatorSchema(): array
     {
         return [
             'TagsValueValidator' => [
@@ -71,12 +50,7 @@ class TagsIntegrationTest extends BaseIntegrationTest
         ];
     }
 
-    /**
-     * Get a valid $fieldSettings value.
-     *
-     * @return array
-     */
-    public function getValidFieldSettings()
+    public function getValidFieldSettings(): array
     {
         return [
             'hideRootTag' => true,
@@ -84,24 +58,14 @@ class TagsIntegrationTest extends BaseIntegrationTest
         ];
     }
 
-    /**
-     * Get $fieldSettings value not accepted by the field type.
-     *
-     * @return array
-     */
-    public function getInvalidFieldSettings()
+    public function getInvalidFieldSettings(): array
     {
         return [
             'unknown' => 42,
         ];
     }
 
-    /**
-     * Get a valid $validatorConfiguration.
-     *
-     * @return array
-     */
-    public function getValidValidatorConfiguration()
+    public function getValidValidatorConfiguration(): array
     {
         return [
             'TagsValueValidator' => [
@@ -111,73 +75,34 @@ class TagsIntegrationTest extends BaseIntegrationTest
         ];
     }
 
-    /**
-     * Get $validatorConfiguration not accepted by the field type.
-     *
-     * @return array
-     */
-    public function getInvalidValidatorConfiguration()
+    public function getInvalidValidatorConfiguration(): array
     {
         return [
             'unknown' => ['value' => 42],
         ];
     }
 
-    /**
-     * Get initial field data for valid object creation.
-     *
-     * @return \Netgen\TagsBundle\Core\FieldType\Tags\Value
-     */
-    public function getValidCreationFieldData()
+    public function getValidCreationFieldData(): TagsValue
     {
         return new TagsValue(
             [
                 $this->getTag1(),
-            ]
+            ],
         );
     }
 
-    /**
-     * Asserts that the field data was loaded correctly.
-     *
-     * Asserts that the data provided by {@see getValidCreationFieldData()}
-     * was stored and loaded correctly.
-     *
-     * @param \eZ\Publish\API\Repository\Values\Content\Field $field
-     */
-    public function assertFieldDataLoadedCorrect(Field $field)
+    public function assertFieldDataLoadedCorrect(Field $field): void
     {
         self::assertInstanceOf(
             TagsValue::class,
-            $field->value
+            $field->value,
         );
 
         self::assertCount(1, $field->value->tags);
         self::assertContainsEquals($this->getTag1(), $field->value->tags);
     }
 
-    /**
-     * Get field data which will result in errors during creation.
-     *
-     * This is a PHPUnit data provider.
-     *
-     * The returned records must contain of an error producing data value and
-     * the expected exception class (from the API or SPI, not implementation
-     * specific!) as the second element. For example:
-     *
-     * <code>
-     * array(
-     *      array(
-     *          new DoomedValue( true ),
-     *          "eZ\\Publish\\API\\Repository\\Exceptions\\ContentValidationException"
-     *      ),
-     *      // ...
-     * );
-     * </code>
-     *
-     * @return array[]
-     */
-    public function provideInvalidCreationFieldData()
+    public function provideInvalidCreationFieldData(): array
     {
         return [
             [
@@ -201,34 +126,21 @@ class TagsIntegrationTest extends BaseIntegrationTest
         ];
     }
 
-    /**
-     * Get valid field data for updating content.
-     *
-     * @return mixed
-     */
-    public function getValidUpdateFieldData()
+    public function getValidUpdateFieldData(): TagsValue
     {
         return new TagsValue(
             [
                 $this->getTag2(),
                 $this->getTag3(),
-            ]
+            ],
         );
     }
 
-    /**
-     * Asserts the the field data was loaded correctly.
-     *
-     * Asserts that the data provided by {@see getValidUpdateFieldData()}
-     * was stored and loaded correctly.
-     *
-     * @param \eZ\Publish\API\Repository\Values\Content\Field $field
-     */
-    public function assertUpdatedFieldDataLoadedCorrect(Field $field)
+    public function assertUpdatedFieldDataLoadedCorrect(Field $field): void
     {
         self::assertInstanceOf(
             TagsValue::class,
-            $field->value
+            $field->value,
         );
 
         self::assertCount(2, $field->value->tags);
@@ -236,72 +148,23 @@ class TagsIntegrationTest extends BaseIntegrationTest
         self::assertContainsEquals($this->getTag3(), $field->value->tags);
     }
 
-    /**
-     * Get field data which will result in errors during update.
-     *
-     * This is a PHPUnit data provider.
-     *
-     * The returned records must contain of an error producing data value and
-     * the expected exception class (from the API or SPI, not implementation
-     * specific!) as the second element. For example:
-     *
-     * <code>
-     * array(
-     *      array(
-     *          new DoomedValue( true ),
-     *          "eZ\\Publish\\API\\Repository\\Exceptions\\ContentValidationException"
-     *      ),
-     *      // ...
-     * );
-     * </code>
-     *
-     * @return array[]
-     */
-    public function provideInvalidUpdateFieldData()
+    public function provideInvalidUpdateFieldData(): array
     {
         return $this->provideInvalidCreationFieldData();
     }
 
-    /**
-     * Asserts the the field data was loaded correctly.
-     *
-     * Asserts that the data provided by {@see getValidCreationFieldData()}
-     * was copied and loaded correctly.
-     *
-     * @param \eZ\Publish\API\Repository\Values\Content\Field $field
-     */
-    public function assertCopiedFieldDataLoadedCorrectly(Field $field)
+    public function assertCopiedFieldDataLoadedCorrectly(Field $field): void
     {
         self::assertInstanceOf(
             TagsValue::class,
-            $field->value
+            $field->value,
         );
 
         self::assertCount(1, $field->value->tags);
         self::assertContainsEquals($this->getTag1(), $field->value->tags);
     }
 
-    /**
-     * Get data to test to hash method.
-     *
-     * This is a PHPUnit data provider
-     *
-     * The returned records must have the the original value assigned to the
-     * first index and the expected hash result to the second. For example:
-     *
-     * <code>
-     * array(
-     *      array(
-     *          new MyValue( true ),
-     *          array( "myValue" => true ),
-     *      ),
-     *      // ...
-     * );
-     * </code>
-     *
-     * @return array
-     */
-    public function provideToHashData()
+    public function provideToHashData(): array
     {
         return [
             [
@@ -316,7 +179,7 @@ class TagsIntegrationTest extends BaseIntegrationTest
                 new TagsValue(
                     [
                         $this->getTag1(),
-                    ]
+                    ],
                 ),
                 [
                     $this->getTagHash1(),
@@ -325,27 +188,7 @@ class TagsIntegrationTest extends BaseIntegrationTest
         ];
     }
 
-    /**
-     * Get hashes and their respective converted values.
-     *
-     * This is a PHPUnit data provider
-     *
-     * The returned records must have the the input hash assigned to the
-     * first index and the expected value result to the second. For example:
-     *
-     * <code>
-     * array(
-     *      array(
-     *          array( "myValue" => true ),
-     *          new MyValue( true ),
-     *      ),
-     *      // ...
-     * );
-     * </code>
-     *
-     * @return array
-     */
-    public function provideFromHashData()
+    public function provideFromHashData(): array
     {
         return [
             [
@@ -363,18 +206,13 @@ class TagsIntegrationTest extends BaseIntegrationTest
                 new TagsValue(
                     [
                         $this->getTag1(),
-                    ]
+                    ],
                 ),
             ],
         ];
     }
 
-    /**
-     * Provides data for testing if field value is empty.
-     *
-     * @return array
-     */
-    public function providerForTestIsEmptyValue()
+    public function providerForTestIsEmptyValue(): iterable
     {
         return [
             [new TagsValue()],
@@ -382,12 +220,7 @@ class TagsIntegrationTest extends BaseIntegrationTest
         ];
     }
 
-    /**
-     * Provides data for testing if field value is not empty.
-     *
-     * @return array
-     */
-    public function providerForTestIsNotEmptyValue()
+    public function providerForTestIsNotEmptyValue(): iterable
     {
         return [
             [
@@ -396,44 +229,16 @@ class TagsIntegrationTest extends BaseIntegrationTest
         ];
     }
 
-    /**
-     * Get name generated by the given field type (either via Nameable or fieldType->getName()).
-     *
-     * @return string
-     */
-    public function getFieldName()
+    public function getFieldName(): string
     {
         return 'eztags';
     }
 
     /**
-     * @param mixed $needle
-     * @param iterable $haystack
-     * @param string $message
-     */
-    public static function assertContainsEquals($needle, iterable $haystack, string $message = ''): void
-    {
-        if (method_exists(Assert::class, 'assertContainsEquals')) {
-            Assert::assertContainsEquals($needle, $haystack, $message);
-
-            return;
-        }
-
-        $constraint = new TraversableContains($needle, false, false);
-
-        Assert::assertThat($haystack, $constraint, $message);
-    }
-
-    /**
      * Returns a tag for tests.
-     *
-     * @return \Netgen\TagsBundle\API\Repository\Values\Tags\Tag
      */
-    protected function getTag1()
+    private function getTag1(): Tag
     {
-        $modificationDate = new DateTime();
-        $modificationDate->setTimestamp(1308153110);
-
         return new Tag(
             [
                 'id' => 40,
@@ -442,25 +247,21 @@ class TagsIntegrationTest extends BaseIntegrationTest
                 'keywords' => ['eng-GB' => 'eztags'],
                 'depth' => 3,
                 'pathString' => '/8/7/40/',
-                'modificationDate' => $modificationDate,
+                'modificationDate' => new DateTimeImmutable('@' . 1308153110),
                 'remoteId' => '182be0c5cdcd5072bb1864cdee4d3d6e',
                 'alwaysAvailable' => false,
                 'mainLanguageCode' => 'eng-GB',
                 'languageCodes' => ['eng-GB'],
-            ]
+                'prioritizedLanguageCode' => 'eng-GB',
+            ],
         );
     }
 
     /**
      * Returns a tag for tests.
-     *
-     * @return \Netgen\TagsBundle\API\Repository\Values\Tags\Tag
      */
-    protected function getTag2()
+    private function getTag2(): Tag
     {
-        $modificationDate = new DateTime();
-        $modificationDate->setTimestamp(1343169159);
-
         return new Tag(
             [
                 'id' => 8,
@@ -469,25 +270,21 @@ class TagsIntegrationTest extends BaseIntegrationTest
                 'keywords' => ['eng-GB' => 'ez publish'],
                 'depth' => 1,
                 'pathString' => '/8/',
-                'modificationDate' => $modificationDate,
+                'modificationDate' => new DateTimeImmutable('@' . 1343169159),
                 'remoteId' => 'eccbc87e4b5ce2fe28308fd9f2a7baf3',
                 'alwaysAvailable' => false,
                 'mainLanguageCode' => 'eng-GB',
                 'languageCodes' => ['eng-GB'],
-            ]
+                'prioritizedLanguageCode' => 'eng-GB',
+            ],
         );
     }
 
     /**
      * Returns a tag for tests.
-     *
-     * @return \Netgen\TagsBundle\API\Repository\Values\Tags\Tag
      */
-    protected function getTag3()
+    private function getTag3(): Tag
     {
-        $modificationDate = new DateTime();
-        $modificationDate->setTimestamp(1343169159);
-
         return new Tag(
             [
                 'id' => 9,
@@ -496,21 +293,20 @@ class TagsIntegrationTest extends BaseIntegrationTest
                 'keywords' => ['eng-GB' => 'php'],
                 'depth' => 2,
                 'pathString' => '/47/9/',
-                'modificationDate' => $modificationDate,
+                'modificationDate' => new DateTimeImmutable('@' . 1343169159),
                 'remoteId' => 'a87ff679a2f3e71d9181a67b7542122c',
                 'alwaysAvailable' => false,
                 'mainLanguageCode' => 'eng-GB',
                 'languageCodes' => ['eng-GB'],
-            ]
+                'prioritizedLanguageCode' => 'eng-GB',
+            ],
         );
     }
 
     /**
      * Returns a hash version of tag for tests.
-     *
-     * @return array
      */
-    protected function getTagHash1()
+    private function getTagHash1(): array
     {
         return [
             'id' => 40,

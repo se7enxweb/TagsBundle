@@ -1,30 +1,23 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle;
 
-use Netgen\TagsBundle\DependencyInjection\Compiler\TagViewBuilderPass;
-use Netgen\TagsBundle\DependencyInjection\Compiler\TwigRuntimePass;
+use Netgen\TagsBundle\DependencyInjection\Compiler;
 use Netgen\TagsBundle\DependencyInjection\Security\PolicyProvider\TagsPolicyProvider;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\HttpKernel\Bundle\Bundle;
 
-class NetgenTagsBundle extends Bundle
+final class NetgenTagsBundle extends Bundle
 {
-    /**
-     * Builds the bundle.
-     *
-     * It is only ever called once when the cache is empty.
-     *
-     * @param \Symfony\Component\DependencyInjection\ContainerBuilder $container A ContainerBuilder instance
-     */
-    public function build(ContainerBuilder $container)
+    public function build(ContainerBuilder $container): void
     {
-        parent::build($container);
+        $container->addCompilerPass(new Compiler\TagViewBuilderPass());
+        $container->addCompilerPass(new Compiler\DefaultStorageEnginePass());
 
-        $container->addCompilerPass(new TagViewBuilderPass());
-        $container->addCompilerPass(new TwigRuntimePass());
-
-        $eZExtension = $container->getExtension('ezpublish');
-        $eZExtension->addPolicyProvider(new TagsPolicyProvider());
+        /** @var \Ibexa\Bundle\Core\DependencyInjection\IbexaCoreExtension $ibexaCoreExtension */
+        $ibexaCoreExtension = $container->getExtension('ibexa');
+        $ibexaCoreExtension->addPolicyProvider(new TagsPolicyProvider());
     }
 }

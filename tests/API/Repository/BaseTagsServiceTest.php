@@ -1,130 +1,94 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Tests\API\Repository;
 
-use DateTime;
-use eZ\Publish\API\Repository\Exceptions\InvalidArgumentException;
-use eZ\Publish\API\Repository\Exceptions\NotFoundException;
-use eZ\Publish\API\Repository\Exceptions\PropertyNotFoundException;
-use eZ\Publish\API\Repository\Exceptions\PropertyReadOnlyException;
-use eZ\Publish\API\Repository\Tests\BaseTest;
-use eZ\Publish\API\Repository\Values\Content\ContentInfo;
-use eZ\Publish\Core\Repository\Values\Content\Content;
-use eZ\Publish\Core\Repository\Values\Content\VersionInfo;
-use eZ\Publish\Core\Repository\Values\User\User;
-use Netgen\TagsBundle\API\Repository\Values\Tags\SynonymCreateStruct;
+use DateTimeImmutable;
+use DateTimeInterface;
+use Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException;
+use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
+use Ibexa\Contracts\Core\Repository\Exceptions\PropertyNotFoundException;
+use Ibexa\Contracts\Core\Repository\Exceptions\PropertyReadOnlyException;
+use Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException;
+use Ibexa\Contracts\Core\Repository\Repository;
+use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
+use Ibexa\Contracts\Core\Repository\Values\User\User as IbexaUser;
+use Ibexa\Core\Base\Exceptions\InvalidArgumentValue;
+use Ibexa\Core\Repository\Values\Content\Content;
+use Ibexa\Core\Repository\Values\Content\VersionInfo;
+use Ibexa\Core\Repository\Values\User\User;
+use Ibexa\Tests\Integration\Core\Repository\BaseTestCase;
+use Netgen\TagsBundle\API\Repository\TagsService;
 use Netgen\TagsBundle\API\Repository\Values\Tags\Tag;
-use Netgen\TagsBundle\API\Repository\Values\Tags\TagCreateStruct;
-use Netgen\TagsBundle\API\Repository\Values\Tags\TagUpdateStruct;
 
-abstract class BaseTagsServiceTest extends BaseTest
+use function array_pop;
+use function count;
+use function explode;
+use function implode;
+use function time;
+use function trim;
+
+use const PHP_INT_MAX;
+
+abstract class BaseTagsServiceTest extends BaseTestCase
 {
-    /**
-     * @var \eZ\Publish\API\Repository\Repository
-     */
-    protected $repository;
+    protected Repository $repository;
+
+    protected TagsService $tagsService;
 
     /**
-     * @var \Netgen\TagsBundle\API\Repository\TagsService
-     */
-    protected $tagsService;
-
-    /**
-     * Test a new class and default values on properties.
-     *
-     * @covers \Netgen\TagsBundle\API\Repository\Values\Tags\Tag::__construct
-     */
-    public function testNewClass()
-    {
-        $tag = new Tag();
-
-        $this->assertPropertiesCorrect(
-            [
-                'id' => null,
-                'parentTagId' => null,
-                'mainTagId' => null,
-                'keywords' => [],
-                'depth' => null,
-                'pathString' => null,
-                'modificationDate' => null,
-                'remoteId' => null,
-                'mainLanguageCode' => null,
-                'alwaysAvailable' => null,
-                'languageCodes' => [],
-            ],
-            $tag
-        );
-    }
-
-    /**
-     * Test retrieving missing property.
-     *
      * @covers \Netgen\TagsBundle\API\Repository\Values\Tags\Tag::__get
      */
-    public function testMissingProperty()
+    public function testMissingProperty(): void
     {
-        try {
-            $tag = new Tag();
-            $value = $tag->notDefined;
-            self::fail('Succeeded getting non existing property');
-        } catch (PropertyNotFoundException $e) {
-        }
+        $this->expectException(PropertyNotFoundException::class);
+
+        $tag = new Tag();
+        $tag->notDefined = 42;
     }
 
     /**
-     * Test setting read only property.
-     *
      * @covers \Netgen\TagsBundle\API\Repository\Values\Tags\Tag::__set
      */
-    public function testReadOnlyProperty()
+    public function testReadOnlyProperty(): void
     {
-        try {
-            $tag = new Tag();
-            $tag->id = 42;
-            self::fail('Succeeded setting read only property');
-        } catch (PropertyReadOnlyException $e) {
-        }
+        $this->expectException(PropertyReadOnlyException::class);
+
+        $tag = new Tag();
+        $tag->id = 42;
     }
 
     /**
-     * Test if property exists.
-     *
      * @covers \Netgen\TagsBundle\API\Repository\Values\Tags\Tag::__isset
      */
-    public function testIsPropertySet()
+    public function testIsPropertySet(): void
     {
-        $tag = new Tag();
+        $tag = new Tag(['id' => 42]);
+
         $value = isset($tag->notDefined);
         self::assertFalse($value);
 
-        $value = isset($tag->id);
-        self::assertTrue($value);
+        self::assertSame(42, $tag->id);
     }
 
     /**
-     * Test unsetting a property.
-     *
      * @covers \Netgen\TagsBundle\API\Repository\Values\Tags\Tag::__unset
      */
-    public function testUnsetProperty()
+    public function testUnsetProperty(): void
     {
-        $tag = new Tag(['id' => 2]);
+        $this->expectException(PropertyReadOnlyException::class);
 
-        try {
-            $tag->id = null;
-            self::fail('Unsetting read-only property succeeded');
-        } catch (PropertyReadOnlyException $e) {
-        }
+        $tag = new Tag(['id' => 2]);
+        $tag->id = 42;
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::newTagCreateStruct
      */
-    public function testNewTagCreateStruct()
+    public function testNewTagCreateStruct(): void
     {
         $tagCreateStruct = $this->tagsService->newTagCreateStruct(42, 'eng-GB');
-
-        self::assertInstanceOf(TagCreateStruct::class, $tagCreateStruct);
 
         $this->assertPropertiesCorrect(
             [
@@ -132,20 +96,18 @@ abstract class BaseTagsServiceTest extends BaseTest
                 'mainLanguageCode' => 'eng-GB',
                 'remoteId' => null,
                 'alwaysAvailable' => true,
-                'keywords' => null,
+                'keywords' => [],
             ],
-            $tagCreateStruct
+            $tagCreateStruct,
         );
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::newTagCreateStruct
      */
-    public function testNewSynonymCreateStruct()
+    public function testNewSynonymCreateStruct(): void
     {
         $synonymCreateStruct = $this->tagsService->newSynonymCreateStruct(42, 'eng-GB');
-
-        self::assertInstanceOf(SynonymCreateStruct::class, $synonymCreateStruct);
 
         $this->assertPropertiesCorrect(
             [
@@ -153,40 +115,35 @@ abstract class BaseTagsServiceTest extends BaseTest
                 'mainLanguageCode' => 'eng-GB',
                 'remoteId' => null,
                 'alwaysAvailable' => true,
-                'keywords' => null,
+                'keywords' => [],
             ],
-            $synonymCreateStruct
+            $synonymCreateStruct,
         );
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::newTagUpdateStruct
      */
-    public function testNewTagUpdateStruct()
+    public function testNewTagUpdateStruct(): void
     {
         $tagUpdateStruct = $this->tagsService->newTagUpdateStruct();
 
-        self::assertInstanceOf(TagUpdateStruct::class, $tagUpdateStruct);
-
         $this->assertPropertiesCorrect(
             [
-                'keywords' => null,
+                'keywords' => [],
                 'remoteId' => null,
-                'mainLanguageCode' => null,
                 'alwaysAvailable' => null,
             ],
-            $tagUpdateStruct
+            $tagUpdateStruct,
         );
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::loadTag
      */
-    public function testLoadTag()
+    public function testLoadTag(): void
     {
         $tag = $this->tagsService->loadTag(40);
-
-        self::assertInstanceOf(Tag::class, $tag);
 
         $this->assertPropertiesCorrect(
             [
@@ -201,42 +158,41 @@ abstract class BaseTagsServiceTest extends BaseTest
                 'mainLanguageCode' => 'eng-GB',
                 'alwaysAvailable' => false,
                 'languageCodes' => ['eng-GB'],
+                'prioritizedLanguageCode' => null,
             ],
-            $tag
+            $tag,
         );
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\NotFoundException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::loadTag
      */
-    public function testLoadTagThrowsNotFoundException()
+    public function testLoadTagThrowsNotFoundException(): void
     {
+        $this->expectException(NotFoundException::class);
+
         $this->tagsService->loadTag(PHP_INT_MAX);
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::loadTag
      */
-    public function testLoadTagThrowsUnauthorizedException()
+    public function testLoadTagThrowsUnauthorizedException(): void
     {
-        $this->repository->setCurrentUser($this->getStubbedUser(10));
+        $this->expectException(UnauthorizedException::class);
+
+        $this->repository->getPermissionResolver()->setCurrentUserReference($this->getStubbedUser(10));
         $this->tagsService->loadTag(40);
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::loadTagByRemoteId
      */
-    public function testLoadTagByRemoteId()
+    public function testLoadTagByRemoteId(): void
     {
         // $this->markTestSkipped( "Fails for unknown reason!" );
 
         $tag = $this->tagsService->loadTagByRemoteId('182be0c5cdcd5072bb1864cdee4d3d6e');
-
-        self::assertInstanceOf(Tag::class, $tag);
 
         $this->assertPropertiesCorrect(
             [
@@ -251,40 +207,39 @@ abstract class BaseTagsServiceTest extends BaseTest
                 'mainLanguageCode' => 'eng-GB',
                 'alwaysAvailable' => false,
                 'languageCodes' => ['eng-GB'],
+                'prioritizedLanguageCode' => null,
             ],
-            $tag
+            $tag,
         );
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\NotFoundException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::loadTagByRemoteId
      */
-    public function testLoadTagByRemoteIdThrowsNotFoundException()
+    public function testLoadTagByRemoteIdThrowsNotFoundException(): void
     {
+        $this->expectException(NotFoundException::class);
+
         $this->tagsService->loadTagByRemoteId('Non-existing remote ID');
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::loadTagByRemoteId
      */
-    public function testLoadTagByRemoteIdThrowsUnauthorizedException()
+    public function testLoadTagByRemoteIdThrowsUnauthorizedException(): void
     {
-        $this->repository->setCurrentUser($this->getStubbedUser(10));
+        $this->expectException(UnauthorizedException::class);
+
+        $this->repository->getPermissionResolver()->setCurrentUserReference($this->getStubbedUser(10));
         $this->tagsService->loadTagByRemoteId('182be0c5cdcd5072bb1864cdee4d3d6e');
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::loadTagByUrl
      */
-    public function testLoadTagByUrl()
+    public function testLoadTagByUrl(): void
     {
         $tag = $this->tagsService->loadTagByUrl('ez publish/extensions/eztags', ['eng-GB']);
-
-        self::assertInstanceOf(Tag::class, $tag);
 
         $this->assertPropertiesCorrect(
             [
@@ -299,90 +254,92 @@ abstract class BaseTagsServiceTest extends BaseTest
                 'mainLanguageCode' => 'eng-GB',
                 'alwaysAvailable' => false,
                 'languageCodes' => ['eng-GB'],
+                'prioritizedLanguageCode' => 'eng-GB',
             ],
-            $tag
+            $tag,
         );
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\NotFoundException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::loadTagByUrl
      */
-    public function testLoadTagByUrlThrowsNotFoundException()
+    public function testLoadTagByUrlThrowsNotFoundException(): void
     {
+        $this->expectException(NotFoundException::class);
+
         $this->tagsService->loadTagByUrl('does/not/exist', ['eng-GB']);
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::loadTagByUrl
      */
-    public function testLoadTagByUrlThrowsUnauthorizedException()
+    public function testLoadTagByUrlThrowsUnauthorizedException(): void
     {
-        $this->repository->setCurrentUser($this->getStubbedUser(10));
+        $this->expectException(UnauthorizedException::class);
+
+        $this->repository->getPermissionResolver()->setCurrentUserReference($this->getStubbedUser(10));
         $this->tagsService->loadTagByUrl('ez publish/extensions/eztags', ['eng-GB']);
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::loadTagChildren
+     *
      * @depends testLoadTag
      */
-    public function testLoadTagChildren()
+    public function testLoadTagChildren(): void
     {
         $tag = $this->tagsService->loadTag(16);
         $children = $this->tagsService->loadTagChildren($tag);
 
-        self::assertInternalType('array', $children);
         self::assertCount(6, $children);
+        self::assertContainsOnlyInstancesOf(Tag::class, $children);
 
         foreach ($children as $child) {
-            self::assertInstanceOf(Tag::class, $child);
             self::assertSame($tag->id, $child->parentTagId);
         }
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::loadTagChildren
+     *
      * @depends testLoadTag
      */
-    public function testLoadTagChildrenFromRoot()
+    public function testLoadTagChildrenFromRoot(): void
     {
         $children = $this->tagsService->loadTagChildren();
 
-        self::assertInternalType('array', $children);
         self::assertCount(9, $children);
+        self::assertContainsOnlyInstancesOf(Tag::class, $children);
 
         foreach ($children as $child) {
-            self::assertInstanceOf(Tag::class, $child);
             self::assertSame(0, $child->parentTagId);
         }
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::loadTagChildren
      */
-    public function testLoadTagChildrenThrowsUnauthorizedException()
+    public function testLoadTagChildrenThrowsUnauthorizedException(): void
     {
-        $this->repository->setCurrentUser($this->getStubbedUser(10));
+        $this->expectException(UnauthorizedException::class);
+
+        $this->repository->getPermissionResolver()->setCurrentUserReference($this->getStubbedUser(10));
         $this->tagsService->loadTagChildren(
             new Tag(
-                ['id' => 16]
-            )
+                ['id' => 16],
+            ),
         );
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::getTagChildrenCount
+     *
      * @depends testLoadTag
      */
-    public function testGetTagChildrenCount()
+    public function testGetTagChildrenCount(): void
     {
         $childrenCount = $this->tagsService->getTagChildrenCount(
-            $tag = $this->tagsService->loadTag(16)
+            $this->tagsService->loadTag(16),
         );
 
         self::assertSame(6, $childrenCount);
@@ -390,9 +347,10 @@ abstract class BaseTagsServiceTest extends BaseTest
 
     /**
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::getTagChildrenCount
+     *
      * @depends testLoadTag
      */
-    public function testGetTagChildrenCountFromRoot()
+    public function testGetTagChildrenCountFromRoot(): void
     {
         $childrenCount = $this->tagsService->getTagChildrenCount();
 
@@ -400,53 +358,54 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::getTagChildrenCount
      */
-    public function testGetTagChildrenCountThrowsUnauthorizedException()
+    public function testGetTagChildrenCountThrowsUnauthorizedException(): void
     {
-        $this->repository->setCurrentUser($this->getStubbedUser(10));
+        $this->expectException(UnauthorizedException::class);
+
+        $this->repository->getPermissionResolver()->setCurrentUserReference($this->getStubbedUser(10));
         $this->tagsService->getTagChildrenCount(
             new Tag(
-                ['id' => 16]
-            )
+                ['id' => 16],
+            ),
         );
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::loadTagsByKeyword
+     *
      * @depends testLoadTag
      */
-    public function testLoadTagsByKeyword()
+    public function testLoadTagsByKeyword(): void
     {
         $tags = $this->tagsService->loadTagsByKeyword('eztags', 'eng-GB');
 
-        self::assertInternalType('array', $tags);
         self::assertCount(2, $tags);
+        self::assertContainsOnlyInstancesOf(Tag::class, $tags);
 
         foreach ($tags as $tag) {
-            self::assertInstanceOf(Tag::class, $tag);
             self::assertSame(['eng-GB' => 'eztags'], $tag->keywords);
         }
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::loadTagsByKeyword
      */
-    public function testLoadTagsByKeywordThrowsUnauthorizedException()
+    public function testLoadTagsByKeywordThrowsUnauthorizedException(): void
     {
-        $this->repository->setCurrentUser($this->getStubbedUser(10));
+        $this->expectException(UnauthorizedException::class);
+
+        $this->repository->getPermissionResolver()->setCurrentUserReference($this->getStubbedUser(10));
         $this->tagsService->loadTagsByKeyword('eztags', 'eng-GB');
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::getTagsByKeywordCount
+     *
      * @depends testLoadTag
      */
-    public function testGetTagsByKeywordCount()
+    public function testGetTagsByKeywordCount(): void
     {
         $tagsCount = $this->tagsService->getTagsByKeywordCount('eztags', 'eng-GB');
 
@@ -454,169 +413,171 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::getTagsByKeywordCount
      */
-    public function testGetTagsByKeywordCountThrowsUnauthorizedException()
+    public function testGetTagsByKeywordCountThrowsUnauthorizedException(): void
     {
-        $this->repository->setCurrentUser($this->getStubbedUser(10));
+        $this->expectException(UnauthorizedException::class);
+
+        $this->repository->getPermissionResolver()->setCurrentUserReference($this->getStubbedUser(10));
         $this->tagsService->getTagsByKeywordCount('eztags', 'eng-GB');
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::loadTagSynonyms
+     *
      * @depends testLoadTag
      */
-    public function testLoadTagSynonyms()
+    public function testLoadTagSynonyms(): void
     {
         $tag = $this->tagsService->loadTag(16);
         $synonyms = $this->tagsService->loadTagSynonyms($tag);
 
-        self::assertInternalType('array', $synonyms);
         self::assertCount(2, $synonyms);
+        self::assertContainsOnlyInstancesOf(Tag::class, $synonyms);
 
         foreach ($synonyms as $synonym) {
-            self::assertInstanceOf(Tag::class, $synonym);
             self::assertSame($tag->id, $synonym->mainTagId);
         }
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\InvalidArgumentException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::loadTagSynonyms
+     *
      * @depends testLoadTag
      */
-    public function testLoadTagSynonymsThrowsInvalidArgumentException()
+    public function testLoadTagSynonymsThrowsInvalidArgumentException(): void
     {
+        $this->expectException(InvalidArgumentException::class);
+
         $this->tagsService->loadTagSynonyms(
-            $this->tagsService->loadTag(95)
+            $this->tagsService->loadTag(95),
         );
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::loadTagSynonyms
      */
-    public function testLoadTagSynonymsThrowsUnauthorizedException()
+    public function testLoadTagSynonymsThrowsUnauthorizedException(): void
     {
-        $this->repository->setCurrentUser($this->getStubbedUser(10));
+        $this->expectException(UnauthorizedException::class);
+
+        $this->repository->getPermissionResolver()->setCurrentUserReference($this->getStubbedUser(10));
         $this->tagsService->loadTagSynonyms(
             new Tag(
-                ['id' => 94]
-            )
+                ['id' => 94],
+            ),
         );
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::getTagSynonymCount
+     *
      * @depends testLoadTag
      */
-    public function testGetTagSynonymCount()
+    public function testGetTagSynonymCount(): void
     {
         $synonymsCount = $this->tagsService->getTagSynonymCount(
-            $this->tagsService->loadTag(16)
+            $this->tagsService->loadTag(16),
         );
 
         self::assertSame(2, $synonymsCount);
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\InvalidArgumentException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::getTagSynonymCount
+     *
      * @depends testLoadTag
      */
-    public function testGetTagSynonymCountThrowsInvalidArgumentException()
+    public function testGetTagSynonymCountThrowsInvalidArgumentException(): void
     {
+        $this->expectException(InvalidArgumentException::class);
+
         $this->tagsService->getTagSynonymCount(
-            $this->tagsService->loadTag(95)
+            $this->tagsService->loadTag(95),
         );
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::getTagSynonymCount
      */
-    public function testGetTagSynonymCountThrowsUnauthorizedException()
+    public function testGetTagSynonymCountThrowsUnauthorizedException(): void
     {
-        $this->repository->setCurrentUser($this->getStubbedUser(10));
+        $this->expectException(UnauthorizedException::class);
+
+        $this->repository->getPermissionResolver()->setCurrentUserReference($this->getStubbedUser(10));
         $this->tagsService->getTagSynonymCount(
             new Tag(
-                ['id' => 94]
-            )
+                ['id' => 94],
+            ),
         );
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::getRelatedContent
+     *
      * @depends testLoadTag
      */
-    public function testGetRelatedContent()
+    public function testGetRelatedContent(): void
     {
         $tag = $this->tagsService->loadTag(16);
         $content = $this->tagsService->getRelatedContent($tag);
 
-        self::assertInternalType('array', $content);
         self::assertCount(3, $content);
-
-        foreach ($content as $contentItem) {
-            self::assertInstanceOf(ContentInfo::class, $contentItem);
-        }
+        self::assertContainsOnlyInstancesOf(ContentInfo::class, $content);
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::getRelatedContent
+     *
      * @depends testLoadTag
      */
-    public function testGetRelatedContentNoContent()
+    public function testGetRelatedContentNoContent(): void
     {
         $tag = $this->tagsService->loadTag(42);
         $content = $this->tagsService->getRelatedContent($tag);
 
-        self::assertInternalType('array', $content);
         self::assertCount(0, $content);
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\NotFoundException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::getRelatedContent
+     *
      * @depends testLoadTag
      */
-    public function testGetRelatedContentThrowsNotFoundException()
+    public function testGetRelatedContentThrowsNotFoundException(): void
     {
+        $this->expectException(NotFoundException::class);
+
         $this->tagsService->getRelatedContent(
-            $this->tagsService->loadTag(PHP_INT_MAX)
+            $this->tagsService->loadTag(PHP_INT_MAX),
         );
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::getRelatedContent
      */
-    public function testGetRelatedContentThrowsUnauthorizedException()
+    public function testGetRelatedContentThrowsUnauthorizedException(): void
     {
-        $this->repository->setCurrentUser($this->getStubbedUser(10));
+        $this->expectException(UnauthorizedException::class);
+
+        $this->repository->getPermissionResolver()->setCurrentUserReference($this->getStubbedUser(10));
         $this->tagsService->getRelatedContent(
             new Tag(
-                ['id' => 40]
-            )
+                ['id' => 40],
+            ),
         );
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::getRelatedContentCount
+     *
      * @depends testLoadTag
      */
-    public function testGetRelatedContentCount()
+    public function testGetRelatedContentCount(): void
     {
         $contentCount = $this->tagsService->getRelatedContentCount(
-            $this->tagsService->loadTag(16)
+            $this->tagsService->loadTag(16),
         );
 
         self::assertSame(3, $contentCount);
@@ -624,50 +585,53 @@ abstract class BaseTagsServiceTest extends BaseTest
 
     /**
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::getRelatedContentCount
+     *
      * @depends testLoadTag
      */
-    public function testGetRelatedContentCountNoContent()
+    public function testGetRelatedContentCountNoContent(): void
     {
         $contentCount = $this->tagsService->getRelatedContentCount(
-            $this->tagsService->loadTag(42)
+            $this->tagsService->loadTag(42),
         );
 
         self::assertSame(0, $contentCount);
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\NotFoundException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::getRelatedContentCount
+     *
      * @depends testLoadTag
      */
-    public function testGetRelatedContentCountThrowsNotFoundException()
+    public function testGetRelatedContentCountThrowsNotFoundException(): void
     {
+        $this->expectException(NotFoundException::class);
+
         $this->tagsService->getRelatedContentCount(
-            $this->tagsService->loadTag(PHP_INT_MAX)
+            $this->tagsService->loadTag(PHP_INT_MAX),
         );
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::getRelatedContentCount
      */
-    public function testGetRelatedContentCountThrowsUnauthorizedException()
+    public function testGetRelatedContentCountThrowsUnauthorizedException(): void
     {
-        $this->repository->setCurrentUser($this->getStubbedUser(10));
+        $this->expectException(UnauthorizedException::class);
+
+        $this->repository->getPermissionResolver()->setCurrentUserReference($this->getStubbedUser(10));
         $this->tagsService->getRelatedContentCount(
             new Tag(
-                ['id' => 40]
-            )
+                ['id' => 40],
+            ),
         );
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::createTag
+     *
      * @depends testNewTagCreateStruct
      */
-    public function testCreateTag()
+    public function testCreateTag(): void
     {
         $createStruct = $this->tagsService->newTagCreateStruct(40, 'eng-GB');
         $createStruct->setKeyword('Test tag');
@@ -675,8 +639,6 @@ abstract class BaseTagsServiceTest extends BaseTest
         $createStruct->remoteId = 'New remote ID';
 
         $createdTag = $this->tagsService->createTag($createStruct);
-
-        self::assertInstanceOf(Tag::class, $createdTag);
 
         $this->assertPropertiesCorrect(
             [
@@ -690,19 +652,20 @@ abstract class BaseTagsServiceTest extends BaseTest
                 'mainLanguageCode' => 'eng-GB',
                 'alwaysAvailable' => true,
                 'languageCodes' => ['eng-GB'],
+                'prioritizedLanguageCode' => null,
             ],
-            $createdTag
+            $createdTag,
         );
 
-        self::assertInstanceOf('\\DateTime', $createdTag->modificationDate);
         self::assertGreaterThan(0, $createdTag->modificationDate->getTimestamp());
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::createTag
+     *
      * @depends testNewTagCreateStruct
      */
-    public function testCreateTagWithNoParent()
+    public function testCreateTagWithNoParent(): void
     {
         $createStruct = $this->tagsService->newTagCreateStruct(0, 'eng-GB');
         $createStruct->setKeyword('Test tag');
@@ -710,8 +673,6 @@ abstract class BaseTagsServiceTest extends BaseTest
         $createStruct->remoteId = 'New remote ID';
 
         $createdTag = $this->tagsService->createTag($createStruct);
-
-        self::assertInstanceOf(Tag::class, $createdTag);
 
         $this->assertPropertiesCorrect(
             [
@@ -725,47 +686,50 @@ abstract class BaseTagsServiceTest extends BaseTest
                 'mainLanguageCode' => 'eng-GB',
                 'alwaysAvailable' => true,
                 'languageCodes' => ['eng-GB'],
+                'prioritizedLanguageCode' => null,
             ],
-            $createdTag
+            $createdTag,
         );
 
-        self::assertInstanceOf('\\DateTime', $createdTag->modificationDate);
         self::assertGreaterThan(0, $createdTag->modificationDate->getTimestamp());
     }
 
     /**
-     * @expectedException \eZ\Publish\Core\Base\Exceptions\InvalidArgumentValue
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::createTag
+     *
      * @depends testNewTagCreateStruct
      */
-    public function testCreateTagThrowsInvalidArgumentValueInvalidLanguageCode()
+    public function testCreateTagThrowsInvalidArgumentValueInvalidLanguageCode(): void
     {
+        $this->expectException(InvalidArgumentValue::class);
+
         $createStruct = $this->tagsService->newTagCreateStruct(40, '');
         $this->tagsService->createTag($createStruct);
     }
 
     /**
-     * @expectedException \eZ\Publish\Core\Base\Exceptions\InvalidArgumentValue
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::createTag
+     *
      * @depends testNewTagCreateStruct
      */
-    public function testCreateTagThrowsInvalidArgumentValueInvalidRemoteId()
+    public function testCreateTagThrowsInvalidArgumentValueInvalidRemoteId(): void
     {
+        $this->expectException(InvalidArgumentValue::class);
+
         $createStruct = $this->tagsService->newTagCreateStruct(40, 'eng-GB');
-        $createStruct->remoteId = 42;
+        $createStruct->remoteId = 'remoteId';
         $this->tagsService->createTag($createStruct);
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\InvalidArgumentException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::createTag
+     *
      * @depends testNewTagCreateStruct
      */
-    public function testCreateTagThrowsInvalidArgumentException()
+    public function testCreateTagThrowsInvalidArgumentException(): void
     {
+        $this->expectException(InvalidArgumentException::class);
+
         $createStruct = $this->tagsService->newTagCreateStruct(40, 'eng-GB');
         $createStruct->remoteId = '182be0c5cdcd5072bb1864cdee4d3d6e';
 
@@ -773,14 +737,15 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::createTag
+     *
      * @depends testNewTagCreateStruct
      */
-    public function testCreateTagThrowsUnauthorizedException()
+    public function testCreateTagThrowsUnauthorizedException(): void
     {
-        $this->repository->setCurrentUser($this->getStubbedUser(10));
+        $this->expectException(UnauthorizedException::class);
+
+        $this->repository->getPermissionResolver()->setCurrentUserReference($this->getStubbedUser(10));
 
         $createStruct = $this->tagsService->newTagCreateStruct(40, 'eng-GB');
         $createStruct->remoteId = 'New remote ID';
@@ -790,10 +755,11 @@ abstract class BaseTagsServiceTest extends BaseTest
 
     /**
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::updateTag
+     *
      * @depends testLoadTag
      * @depends testNewTagUpdateStruct
      */
-    public function testUpdateTag()
+    public function testUpdateTag(): void
     {
         $tag = $this->tagsService->loadTag(40);
 
@@ -806,10 +772,8 @@ abstract class BaseTagsServiceTest extends BaseTest
 
         $updatedTag = $this->tagsService->updateTag(
             $tag,
-            $updateStruct
+            $updateStruct,
         );
-
-        self::assertInstanceOf(Tag::class, $updatedTag);
 
         $this->assertPropertiesCorrect(
             [
@@ -823,23 +787,25 @@ abstract class BaseTagsServiceTest extends BaseTest
                 'mainLanguageCode' => 'eng-US',
                 'alwaysAvailable' => true,
                 'languageCodes' => ['eng-US', 'eng-GB'],
+                'prioritizedLanguageCode' => null,
             ],
-            $updatedTag
+            $updatedTag,
         );
 
-        self::assertInstanceOf('\\DateTime', $updatedTag->modificationDate);
         self::assertGreaterThan($tag->modificationDate->getTimestamp(), $updatedTag->modificationDate->getTimestamp());
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\NotFoundException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::updateTag
+     *
      * @depends testNewTagUpdateStruct
      */
-    public function testUpdateTagThrowsNotFoundException()
+    public function testUpdateTagThrowsNotFoundException(): void
     {
+        $this->expectException(NotFoundException::class);
+
         $updateStruct = $this->tagsService->newTagUpdateStruct();
+        $updateStruct->mainLanguageCode = 'eng-GB';
         $updateStruct->setKeyword('New keyword');
         $updateStruct->remoteId = 'New remote ID';
 
@@ -847,86 +813,72 @@ abstract class BaseTagsServiceTest extends BaseTest
             new Tag(
                 [
                     'id' => PHP_INT_MAX,
-                ]
+                    'mainTagId' => 0,
+                ],
             ),
-            $updateStruct
+            $updateStruct,
         );
     }
 
     /**
-     * @expectedException \eZ\Publish\Core\Base\Exceptions\InvalidArgumentValue
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::updateTag
+     *
      * @depends testLoadTag
      * @depends testNewTagUpdateStruct
      */
-    public function testUpdateTagThrowsInvalidArgumentValueInvalidKeyword()
+    public function testUpdateTagThrowsInvalidArgumentValueInvalidKeyword(): void
     {
+        $this->expectException(InvalidArgumentValue::class);
+
         $tag = $this->tagsService->loadTag(40);
 
         $updateStruct = $this->tagsService->newTagUpdateStruct();
+        $updateStruct->mainLanguageCode = 'eng-GB';
         $updateStruct->setKeyword('');
         $updateStruct->remoteId = 'e2c420d928d4bf8ce0ff2ec19b371514';
 
         $this->tagsService->updateTag(
             $tag,
-            $updateStruct
+            $updateStruct,
         );
     }
 
     /**
-     * @expectedException \eZ\Publish\Core\Base\Exceptions\InvalidArgumentValue
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::updateTag
+     *
      * @depends testLoadTag
      * @depends testNewTagUpdateStruct
      */
-    public function testUpdateTagThrowsInvalidArgumentValueInvalidRemoteId()
+    public function testUpdateTagThrowsInvalidArgumentException(): void
     {
+        $this->expectException(InvalidArgumentException::class);
+
         $tag = $this->tagsService->loadTag(40);
 
         $updateStruct = $this->tagsService->newTagUpdateStruct();
-        $updateStruct->setKeyword('New keyword');
-        $updateStruct->remoteId = 42;
-
-        $this->tagsService->updateTag(
-            $tag,
-            $updateStruct
-        );
-    }
-
-    /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\InvalidArgumentException
-     *
-     * @covers \Netgen\TagsBundle\Core\Repository\TagsService::updateTag
-     * @depends testLoadTag
-     * @depends testNewTagUpdateStruct
-     */
-    public function testUpdateTagThrowsInvalidArgumentException()
-    {
-        $tag = $this->tagsService->loadTag(40);
-
-        $updateStruct = $this->tagsService->newTagUpdateStruct();
+        $updateStruct->mainLanguageCode = 'eng-GB';
         $updateStruct->setKeyword('New keyword');
         $updateStruct->remoteId = 'e2c420d928d4bf8ce0ff2ec19b371514';
 
         $this->tagsService->updateTag(
             $tag,
-            $updateStruct
+            $updateStruct,
         );
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::updateTag
+     *
      * @depends testNewTagUpdateStruct
      */
-    public function testUpdateTagThrowsUnauthorizedException()
+    public function testUpdateTagThrowsUnauthorizedException(): void
     {
-        $this->repository->setCurrentUser($this->getStubbedUser(10));
+        $this->expectException(UnauthorizedException::class);
+
+        $this->repository->getPermissionResolver()->setCurrentUserReference($this->getStubbedUser(10));
 
         $updateStruct = $this->tagsService->newTagUpdateStruct();
+        $updateStruct->mainLanguageCode = 'eng-GB';
         $updateStruct->setKeyword('New keyword');
         $updateStruct->remoteId = 'New remote ID';
 
@@ -934,23 +886,26 @@ abstract class BaseTagsServiceTest extends BaseTest
             new Tag(
                 [
                     'id' => 40,
-                ]
+                    'mainTagId' => 0,
+                ],
             ),
-            $updateStruct
+            $updateStruct,
         );
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::updateTag
+     *
      * @depends testNewTagUpdateStruct
      */
-    public function testUpdateTagThrowsUnauthorizedExceptionForSynonym()
+    public function testUpdateTagThrowsUnauthorizedExceptionForSynonym(): void
     {
-        $this->repository->setCurrentUser($this->getStubbedUser(10));
+        $this->expectException(UnauthorizedException::class);
+
+        $this->repository->getPermissionResolver()->setCurrentUserReference($this->getStubbedUser(10));
 
         $updateStruct = $this->tagsService->newTagUpdateStruct();
+        $updateStruct->mainLanguageCode = 'eng-GB';
         $updateStruct->setKeyword('New keyword');
         $updateStruct->remoteId = 'New remote ID';
 
@@ -958,17 +913,19 @@ abstract class BaseTagsServiceTest extends BaseTest
             new Tag(
                 [
                     'id' => 95,
-                ]
+                    'mainTagId' => 0,
+                ],
             ),
-            $updateStruct
+            $updateStruct,
         );
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::addSynonym
+     *
      * @depends testLoadTag
      */
-    public function testAddSynonym()
+    public function testAddSynonym(): void
     {
         $createStruct = $this->tagsService->newSynonymCreateStruct(40, 'eng-GB');
         $createStruct->setKeyword('New synonym');
@@ -976,8 +933,6 @@ abstract class BaseTagsServiceTest extends BaseTest
         $createStruct->remoteId = 'New remote ID';
 
         $createdSynonym = $this->tagsService->addSynonym($createStruct);
-
-        self::assertInstanceOf(Tag::class, $createdSynonym);
 
         $this->assertPropertiesCorrect(
             [
@@ -991,21 +946,21 @@ abstract class BaseTagsServiceTest extends BaseTest
                 'mainLanguageCode' => 'eng-GB',
                 'alwaysAvailable' => true,
                 'languageCodes' => ['eng-GB'],
+                'prioritizedLanguageCode' => null,
             ],
-            $createdSynonym
+            $createdSynonym,
         );
 
-        self::assertInstanceOf('\\DateTime', $createdSynonym->modificationDate);
         self::assertGreaterThan(0, $createdSynonym->modificationDate->getTimestamp());
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\NotFoundException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::addSynonym
      */
-    public function testAddSynonymThrowsNotFoundException()
+    public function testAddSynonymThrowsNotFoundException(): void
     {
+        $this->expectException(NotFoundException::class);
+
         $createStruct = $this->tagsService->newSynonymCreateStruct(PHP_INT_MAX, 'eng-GB');
         $createStruct->setKeyword('Test tag');
 
@@ -1013,13 +968,14 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\Core\Base\Exceptions\InvalidArgumentValue
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::addSynonym
+     *
      * @depends testLoadTag
      */
-    public function testAddSynonymThrowsInvalidArgumentValueInvalidKeyword()
+    public function testAddSynonymThrowsInvalidArgumentValueInvalidKeyword(): void
     {
+        $this->expectException(InvalidArgumentValue::class);
+
         $createStruct = $this->tagsService->newSynonymCreateStruct(95, 'eng-GB');
         $createStruct->setKeyword('');
 
@@ -1027,13 +983,14 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\InvalidArgumentException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::addSynonym
+     *
      * @depends testLoadTag
      */
-    public function testAddSynonymThrowsInvalidArgumentException()
+    public function testAddSynonymThrowsInvalidArgumentException(): void
     {
+        $this->expectException(InvalidArgumentException::class);
+
         $createStruct = $this->tagsService->newSynonymCreateStruct(95, 'eng-GB');
         $createStruct->setKeyword('New synonym');
 
@@ -1041,33 +998,32 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::addSynonym
      */
-    public function testAddSynonymThrowsUnauthorizedException()
+    public function testAddSynonymThrowsUnauthorizedException(): void
     {
+        $this->expectException(UnauthorizedException::class);
+
         $createStruct = $this->tagsService->newSynonymCreateStruct(40, 'eng-GB');
         $createStruct->setKeyword('New synonym');
 
-        $this->repository->setCurrentUser($this->getStubbedUser(10));
+        $this->repository->getPermissionResolver()->setCurrentUserReference($this->getStubbedUser(10));
         $this->tagsService->addSynonym($createStruct);
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::convertToSynonym
+     *
      * @depends testLoadTag
      * @depends testGetTagSynonymCount
      * @depends testGetTagChildrenCount
      */
-    public function testConvertToSynonym()
+    public function testConvertToSynonym(): void
     {
         $tag = $this->tagsService->loadTag(16);
         $mainTag = $this->tagsService->loadTag(40);
 
         $convertedSynonym = $this->tagsService->convertToSynonym($tag, $mainTag);
-
-        self::assertInstanceOf(Tag::class, $convertedSynonym);
 
         $this->assertPropertiesCorrect(
             [
@@ -1079,10 +1035,9 @@ abstract class BaseTagsServiceTest extends BaseTest
                 'pathString' => $this->getSynonymPathString($convertedSynonym->id, $mainTag->pathString),
                 'remoteId' => $tag->remoteId,
             ],
-            $convertedSynonym
+            $convertedSynonym,
         );
 
-        self::assertInstanceOf('\\DateTime', $convertedSynonym->modificationDate);
         self::assertGreaterThan($tag->modificationDate->getTimestamp(), $convertedSynonym->modificationDate->getTimestamp());
 
         $synonymsCount = $this->tagsService->getTagSynonymCount($mainTag);
@@ -1095,23 +1050,23 @@ abstract class BaseTagsServiceTest extends BaseTest
     /**
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::convertToSynonym
      */
-    public function testConvertToSynonymThrowsNotFoundException()
+    public function testConvertToSynonymThrowsNotFoundException(): void
     {
         try {
             $this->tagsService->convertToSynonym(
                 new Tag(
                     [
                         'id' => PHP_INT_MAX,
-                    ]
+                    ],
                 ),
                 new Tag(
                     [
                         'id' => 40,
-                    ]
-                )
+                    ],
+                ),
             );
             self::fail('First tag was found');
-        } catch (NotFoundException $e) {
+        } catch (NotFoundException) {
             // Do nothing
         }
 
@@ -1120,90 +1075,99 @@ abstract class BaseTagsServiceTest extends BaseTest
                 new Tag(
                     [
                         'id' => 16,
-                    ]
+                    ],
                 ),
                 new Tag(
                     [
                         'id' => PHP_INT_MAX,
-                    ]
-                )
+                    ],
+                ),
             );
             self::fail('Second tag was found');
-        } catch (NotFoundException $e) {
+        } catch (NotFoundException) {
             // Do nothing
         }
+
+        // Fake assertion count to remove the risky flag
+        $this->addToAssertionCount(1);
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::convertToSynonym
+     *
      * @depends testLoadTag
      */
-    public function testConvertToSynonymThrowsInvalidArgumentExceptionTagsAreSynonyms()
+    public function testConvertToSynonymThrowsInvalidArgumentExceptionTagsAreSynonyms(): void
     {
         try {
             $this->tagsService->convertToSynonym(
                 $this->tagsService->loadTag(95),
-                $this->tagsService->loadTag(40)
+                $this->tagsService->loadTag(40),
             );
             self::fail('First tag is a synonym');
-        } catch (InvalidArgumentException $e) {
+        } catch (InvalidArgumentException) {
             // Do nothing
         }
 
         try {
             $this->tagsService->convertToSynonym(
                 $this->tagsService->loadTag(16),
-                $this->tagsService->loadTag(95)
+                $this->tagsService->loadTag(95),
             );
             self::fail('Second tag is a synonym');
-        } catch (InvalidArgumentException $e) {
+        } catch (InvalidArgumentException) {
             // Do nothing
         }
+
+        // Fake assertion count to remove the risky flag
+        $this->addToAssertionCount(1);
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\InvalidArgumentException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::convertToSynonym
+     *
      * @depends testLoadTag
      */
-    public function testConvertToSynonymThrowsInvalidArgumentExceptionMainTagBelowTag()
+    public function testConvertToSynonymThrowsInvalidArgumentExceptionMainTagBelowTag(): void
     {
+        $this->expectException(InvalidArgumentException::class);
+
         $this->tagsService->convertToSynonym(
             $this->tagsService->loadTag(7),
-            $this->tagsService->loadTag(40)
+            $this->tagsService->loadTag(40),
         );
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::convertToSynonym
      */
-    public function testConvertToSynonymThrowsUnauthorizedException()
+    public function testConvertToSynonymThrowsUnauthorizedException(): void
     {
-        $this->repository->setCurrentUser($this->getStubbedUser(10));
+        $this->expectException(UnauthorizedException::class);
+
+        $this->repository->getPermissionResolver()->setCurrentUserReference($this->getStubbedUser(10));
         $this->tagsService->convertToSynonym(
             new Tag(
                 [
                     'id' => 16,
-                ]
+                ],
             ),
             new Tag(
                 [
                     'id' => 40,
-                ]
-            )
+                ],
+            ),
         );
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::mergeTags
+     *
      * @depends testLoadTag
      * @depends testGetRelatedContentCount
      * @depends testGetTagChildrenCount
      */
-    public function testMergeTags()
+    public function testMergeTags(): void
     {
         $tag = $this->tagsService->loadTag(16);
         $targetTag = $this->tagsService->loadTag(40);
@@ -1213,7 +1177,7 @@ abstract class BaseTagsServiceTest extends BaseTest
         try {
             $this->tagsService->loadTag($tag->id);
             self::fail('Tag not deleted after merging');
-        } catch (NotFoundException $e) {
+        } catch (NotFoundException) {
             // Do nothing
         }
 
@@ -1227,23 +1191,23 @@ abstract class BaseTagsServiceTest extends BaseTest
     /**
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::mergeTags
      */
-    public function testMergeTagsThrowsNotFoundException()
+    public function testMergeTagsThrowsNotFoundException(): void
     {
         try {
             $this->tagsService->mergeTags(
                 new Tag(
                     [
                         'id' => PHP_INT_MAX,
-                    ]
+                    ],
                 ),
                 new Tag(
                     [
                         'id' => 40,
-                    ]
-                )
+                    ],
+                ),
             );
             self::fail('First tag was found');
-        } catch (NotFoundException $e) {
+        } catch (NotFoundException) {
             // Do nothing
         }
 
@@ -1252,111 +1216,113 @@ abstract class BaseTagsServiceTest extends BaseTest
                 new Tag(
                     [
                         'id' => 16,
-                    ]
+                    ],
                 ),
                 new Tag(
                     [
                         'id' => PHP_INT_MAX,
-                    ]
-                )
+                    ],
+                ),
             );
             self::fail('Second tag was found');
-        } catch (NotFoundException $e) {
+        } catch (NotFoundException) {
             // Do nothing
         }
+
+        // Fake assertion count to remove the risky flag
+        $this->addToAssertionCount(1);
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::mergeTags
+     *
      * @depends testLoadTag
      */
-    public function testMergeTagsThrowsInvalidArgumentExceptionTagsAreSynonyms()
+    public function testMergeTagsThrowsInvalidArgumentExceptionTagsAreSynonyms(): void
     {
         try {
             $this->tagsService->mergeTags(
                 $this->tagsService->loadTag(95),
-                $this->tagsService->loadTag(40)
+                $this->tagsService->loadTag(40),
             );
             self::fail('First tag is a synonym');
-        } catch (InvalidArgumentException $e) {
+        } catch (InvalidArgumentException) {
             // Do nothing
         }
 
         try {
             $this->tagsService->mergeTags(
                 $this->tagsService->loadTag(16),
-                $this->tagsService->loadTag(95)
+                $this->tagsService->loadTag(95),
             );
             self::fail('Second tag is a synonym');
-        } catch (InvalidArgumentException $e) {
+        } catch (InvalidArgumentException) {
             // Do nothing
         }
+
+        // Fake assertion count to remove the risky flag
+        $this->addToAssertionCount(1);
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\InvalidArgumentException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::mergeTags
+     *
      * @depends testLoadTag
      */
-    public function testMergeTagsThrowsInvalidArgumentExceptionTargetTagBelowTag()
+    public function testMergeTagsThrowsInvalidArgumentExceptionTargetTagBelowTag(): void
     {
+        $this->expectException(InvalidArgumentException::class);
+
         $this->tagsService->mergeTags(
             $this->tagsService->loadTag(7),
-            $this->tagsService->loadTag(40)
+            $this->tagsService->loadTag(40),
         );
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::mergeTags
      */
-    public function testMergeTagsThrowsUnauthorizedException()
+    public function testMergeTagsThrowsUnauthorizedException(): void
     {
-        $this->repository->setCurrentUser($this->getStubbedUser(10));
+        $this->expectException(UnauthorizedException::class);
+
+        $this->repository->getPermissionResolver()->setCurrentUserReference($this->getStubbedUser(10));
         $this->tagsService->mergeTags(
             new Tag(
                 [
                     'id' => 16,
-                ]
+                ],
             ),
             new Tag(
                 [
                     'id' => 40,
-                ]
-            )
+                ],
+            ),
         );
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::copySubtree
      */
-    public function testCopySubtree()
-    {
-        self::markTestIncomplete('@TODO: Implement test for copySubtree');
-    }
-
-    /**
-     * @covers \Netgen\TagsBundle\Core\Repository\TagsService::copySubtree
-     */
-    public function testCopySubtreeThrowsNotFoundException()
+    public function testCopySubtreeThrowsNotFoundException(): void
     {
         try {
             $this->tagsService->copySubtree(
                 new Tag(
                     [
                         'id' => PHP_INT_MAX,
-                    ]
+                        'parentTagId' => 42,
+                    ],
                 ),
                 new Tag(
                     [
                         'id' => 40,
-                    ]
-                )
+                        'parentTagId' => 24,
+                    ],
+                ),
             );
             self::fail('First tag was found');
-        } catch (NotFoundException $e) {
+        } catch (NotFoundException) {
             // Do nothing
         }
 
@@ -1365,110 +1331,120 @@ abstract class BaseTagsServiceTest extends BaseTest
                 new Tag(
                     [
                         'id' => 16,
-                    ]
+                        'parentTagId' => 42,
+                    ],
                 ),
                 new Tag(
                     [
                         'id' => PHP_INT_MAX,
-                    ]
-                )
+                        'parentTagId' => 24,
+                    ],
+                ),
             );
             self::fail('Second tag was found');
-        } catch (NotFoundException $e) {
+        } catch (NotFoundException) {
             // Do nothing
         }
+
+        // Fake assertion count to remove the risky flag
+        $this->addToAssertionCount(1);
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::copySubtree
+     *
      * @depends testLoadTag
      */
-    public function testCopySubtreeThrowsInvalidArgumentExceptionTagsAreSynonyms()
+    public function testCopySubtreeThrowsInvalidArgumentExceptionTagsAreSynonyms(): void
     {
         try {
             $this->tagsService->copySubtree(
                 $this->tagsService->loadTag(95),
-                $this->tagsService->loadTag(40)
+                $this->tagsService->loadTag(40),
             );
             self::fail('First tag is a synonym');
-        } catch (InvalidArgumentException $e) {
+        } catch (InvalidArgumentException) {
             // Do nothing
         }
 
         try {
             $this->tagsService->copySubtree(
                 $this->tagsService->loadTag(16),
-                $this->tagsService->loadTag(95)
+                $this->tagsService->loadTag(95),
             );
             self::fail('Second tag is a synonym');
-        } catch (InvalidArgumentException $e) {
+        } catch (InvalidArgumentException) {
             // Do nothing
         }
+
+        // Fake assertion count to remove the risky flag
+        $this->addToAssertionCount(1);
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\InvalidArgumentException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::copySubtree
+     *
      * @depends testLoadTag
      */
-    public function testCopySubtreeThrowsInvalidArgumentExceptionTargetTagBelowTag()
+    public function testCopySubtreeThrowsInvalidArgumentExceptionTargetTagBelowTag(): void
     {
+        $this->expectException(InvalidArgumentException::class);
+
         $this->tagsService->copySubtree(
             $this->tagsService->loadTag(7),
-            $this->tagsService->loadTag(40)
+            $this->tagsService->loadTag(40),
         );
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\InvalidArgumentException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::copySubtree
+     *
      * @depends testLoadTag
      */
-    public function testCopySubtreeThrowsInvalidArgumentExceptionTargetTagAlreadyParent()
+    public function testCopySubtreeThrowsInvalidArgumentExceptionTargetTagAlreadyParent(): void
     {
+        $this->expectException(InvalidArgumentException::class);
+
         $this->tagsService->copySubtree(
             $this->tagsService->loadTag(7),
-            $this->tagsService->loadTag(8)
+            $this->tagsService->loadTag(8),
         );
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::copySubtree
      */
-    public function testCopySubtreeThrowsUnauthorizedException()
+    public function testCopySubtreeThrowsUnauthorizedException(): void
     {
-        $this->repository->setCurrentUser($this->getStubbedUser(10));
+        $this->expectException(UnauthorizedException::class);
+
+        $this->repository->getPermissionResolver()->setCurrentUserReference($this->getStubbedUser(10));
         $this->tagsService->copySubtree(
             new Tag(
                 [
                     'id' => 16,
-                ]
+                ],
             ),
             new Tag(
                 [
                     'id' => 40,
-                ]
-            )
+                ],
+            ),
         );
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::moveSubtree
+     *
      * @depends testLoadTag
      * @depends testLoadTagSynonyms
      */
-    public function testMoveSubtree()
+    public function testMoveSubtree(): void
     {
         $tag = $this->tagsService->loadTag(16);
         $targetParentTag = $this->tagsService->loadTag(40);
 
         $movedTag = $this->tagsService->moveSubtree($tag, $targetParentTag);
-
-        self::assertInstanceOf(Tag::class, $movedTag);
 
         $this->assertPropertiesCorrect(
             [
@@ -1480,10 +1456,9 @@ abstract class BaseTagsServiceTest extends BaseTest
                 'pathString' => $targetParentTag->pathString . $tag->id . '/',
                 'remoteId' => $tag->remoteId,
             ],
-            $movedTag
+            $movedTag,
         );
 
-        self::assertInstanceOf('\\DateTime', $movedTag->modificationDate);
         self::assertGreaterThan($tag->modificationDate->getTimestamp(), $movedTag->modificationDate->getTimestamp());
 
         foreach ($this->tagsService->loadTagSynonyms($movedTag) as $synonym) {
@@ -1496,23 +1471,25 @@ abstract class BaseTagsServiceTest extends BaseTest
     /**
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::moveSubtree
      */
-    public function testMoveSubtreeThrowsNotFoundException()
+    public function testMoveSubtreeThrowsNotFoundException(): void
     {
         try {
             $this->tagsService->moveSubtree(
                 new Tag(
                     [
                         'id' => PHP_INT_MAX,
-                    ]
+                        'parentTagId' => 42,
+                    ],
                 ),
                 new Tag(
                     [
                         'id' => 40,
-                    ]
-                )
+                        'parentTagId' => 24,
+                    ],
+                ),
             );
             self::fail('First tag was found');
-        } catch (NotFoundException $e) {
+        } catch (NotFoundException) {
             // Do nothing
         }
 
@@ -1521,104 +1498,116 @@ abstract class BaseTagsServiceTest extends BaseTest
                 new Tag(
                     [
                         'id' => 16,
-                    ]
+                        'parentTagId' => 42,
+                    ],
                 ),
                 new Tag(
                     [
                         'id' => PHP_INT_MAX,
-                    ]
-                )
+                        'parentTagId' => 24,
+                    ],
+                ),
             );
             self::fail('Second tag was found');
-        } catch (NotFoundException $e) {
+        } catch (NotFoundException) {
             // Do nothing
         }
+
+        // Fake assertion count to remove the risky flag
+        $this->addToAssertionCount(1);
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::moveSubtree
+     *
      * @depends testLoadTag
      */
-    public function testMoveSubtreeThrowsInvalidArgumentExceptionTagsAreSynonyms()
+    public function testMoveSubtreeThrowsInvalidArgumentExceptionTagsAreSynonyms(): void
     {
         try {
             $this->tagsService->moveSubtree(
                 $this->tagsService->loadTag(95),
-                $this->tagsService->loadTag(40)
+                $this->tagsService->loadTag(40),
             );
             self::fail('First tag is a synonym');
-        } catch (InvalidArgumentException $e) {
+        } catch (InvalidArgumentException) {
             // Do nothing
         }
 
         try {
             $this->tagsService->moveSubtree(
                 $this->tagsService->loadTag(16),
-                $this->tagsService->loadTag(95)
+                $this->tagsService->loadTag(95),
             );
             self::fail('Second tag is a synonym');
-        } catch (InvalidArgumentException $e) {
+        } catch (InvalidArgumentException) {
             // Do nothing
         }
+
+        // Fake assertion count to remove the risky flag
+        $this->addToAssertionCount(1);
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\InvalidArgumentException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::moveSubtree
+     *
      * @depends testLoadTag
      */
-    public function testMoveSubtreeThrowsInvalidArgumentExceptionTargetTagBelowTag()
+    public function testMoveSubtreeThrowsInvalidArgumentExceptionTargetTagBelowTag(): void
     {
+        $this->expectException(InvalidArgumentException::class);
+
         $this->tagsService->moveSubtree(
             $this->tagsService->loadTag(7),
-            $this->tagsService->loadTag(40)
+            $this->tagsService->loadTag(40),
         );
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\InvalidArgumentException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::moveSubtree
+     *
      * @depends testLoadTag
      */
-    public function testMoveSubtreeThrowsInvalidArgumentExceptionTargetTagAlreadyParent()
+    public function testMoveSubtreeThrowsInvalidArgumentExceptionTargetTagAlreadyParent(): void
     {
+        $this->expectException(InvalidArgumentException::class);
+
         $this->tagsService->moveSubtree(
             $this->tagsService->loadTag(7),
-            $this->tagsService->loadTag(8)
+            $this->tagsService->loadTag(8),
         );
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::moveSubtree
      */
-    public function testMoveSubtreeThrowsUnauthorizedException()
+    public function testMoveSubtreeThrowsUnauthorizedException(): void
     {
-        $this->repository->setCurrentUser($this->getStubbedUser(10));
+        $this->expectException(UnauthorizedException::class);
+
+        $this->repository->getPermissionResolver()->setCurrentUserReference($this->getStubbedUser(10));
         $this->tagsService->moveSubtree(
             new Tag(
                 [
                     'id' => 16,
-                ]
+                ],
             ),
             new Tag(
                 [
                     'id' => 40,
-                ]
-            )
+                ],
+            ),
         );
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::deleteTag
+     *
      * @depends testLoadTag
      * @depends testLoadTagSynonyms
      * @depends testLoadTagChildren
      */
-    public function testDeleteTag()
+    public function testDeleteTag(): void
     {
         $tag = $this->tagsService->loadTag(16);
         $tagSynonyms = $this->tagsService->loadTagSynonyms($tag);
@@ -1629,7 +1618,7 @@ abstract class BaseTagsServiceTest extends BaseTest
         try {
             $this->tagsService->loadTag($tag->id);
             self::fail('Tag not deleted');
-        } catch (NotFoundException $e) {
+        } catch (NotFoundException) {
             // Do nothing
         }
 
@@ -1637,7 +1626,7 @@ abstract class BaseTagsServiceTest extends BaseTest
             try {
                 $this->tagsService->loadTag($synonym->id);
                 self::fail('Synonym not deleted');
-            } catch (NotFoundException $e) {
+            } catch (NotFoundException) {
                 // Do nothing
             }
         }
@@ -1646,103 +1635,72 @@ abstract class BaseTagsServiceTest extends BaseTest
             try {
                 $this->tagsService->loadTag($child->id);
                 self::fail('Child not deleted');
-            } catch (NotFoundException $e) {
+            } catch (NotFoundException) {
                 // Do nothing
             }
         }
+
+        // Fake assertion count to remove the risky flag
+        $this->addToAssertionCount(1);
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\NotFoundException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::deleteTag
      */
-    public function testDeleteTagThrowsNotFoundException()
+    public function testDeleteTagThrowsNotFoundException(): void
     {
+        $this->expectException(NotFoundException::class);
+
         $this->tagsService->deleteTag(
             new Tag(
                 [
                     'id' => PHP_INT_MAX,
-                ]
-            )
+                    'mainTagId' => 0,
+                ],
+            ),
         );
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::deleteTag
      */
-    public function testDeleteTagThrowsUnauthorizedException()
+    public function testDeleteTagThrowsUnauthorizedException(): void
     {
-        $this->repository->setCurrentUser($this->getStubbedUser(10));
+        $this->expectException(UnauthorizedException::class);
+
+        $this->repository->getPermissionResolver()->setCurrentUserReference($this->getStubbedUser(10));
         $this->tagsService->deleteTag(
             new Tag(
                 [
                     'id' => 40,
-                ]
-            )
+                    'mainTagId' => 0,
+                ],
+            ),
         );
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::deleteTag
      */
-    public function testDeleteTagThrowsUnauthorizedExceptionForSynonym()
+    public function testDeleteTagThrowsUnauthorizedExceptionForSynonym(): void
     {
-        $this->repository->setCurrentUser($this->getStubbedUser(10));
+        $this->expectException(UnauthorizedException::class);
+
+        $this->repository->getPermissionResolver()->setCurrentUserReference($this->getStubbedUser(10));
         $this->tagsService->deleteTag(
             new Tag(
                 [
                     'id' => 95,
-                ]
-            )
+                    'mainTagId' => 0,
+                ],
+            ),
         );
     }
 
     /**
-     * Creates and returns a \DateTime object with received timestamp.
-     *
-     * @param int $timestamp
-     *
-     * @return \DateTime
-     */
-    protected function getDateTime($timestamp = null)
-    {
-        $timestamp = $timestamp ?: time();
-
-        $dateTime = new DateTime();
-        $dateTime->setTimestamp($timestamp);
-
-        return $dateTime;
-    }
-
-    /**
-     * Returns the path string of a synonym for main tag path string.
-     *
-     * @param mixed $synonymId
-     * @param string $mainTagPathString
-     *
-     * @return string
-     */
-    protected function getSynonymPathString($synonymId, $mainTagPathString)
-    {
-        $pathStringElements = explode('/', trim($mainTagPathString, '/'));
-        array_pop($pathStringElements);
-
-        return (!empty($pathStringElements) ? '/' . implode('/', $pathStringElements) : '') . '/' . (int) $synonymId . '/';
-    }
-
-    /**
      * Returns User stub with $id as User/Content id.
-     *
-     * @param int $id
-     *
-     * @return \eZ\Publish\API\Repository\Values\User\User
      */
-    protected function getStubbedUser($id)
+    protected function getStubbedUser(int $id): IbexaUser
     {
         return new User(
             [
@@ -1751,12 +1709,31 @@ abstract class BaseTagsServiceTest extends BaseTest
                         'versionInfo' => new VersionInfo(
                             [
                                 'contentInfo' => new ContentInfo(['id' => $id]),
-                            ]
+                            ],
                         ),
                         'internalFields' => [],
-                    ]
+                    ],
                 ),
-            ]
+            ],
         );
+    }
+
+    /**
+     * Creates and returns a \DateTimeInterface object with received timestamp.
+     */
+    private function getDateTime(?int $timestamp = null): DateTimeInterface
+    {
+        return new DateTimeImmutable('@' . ($timestamp ?? time()));
+    }
+
+    /**
+     * Returns the path string of a synonym for main tag path string.
+     */
+    private function getSynonymPathString(int $synonymId, string $mainTagPathString): string
+    {
+        $pathStringElements = explode('/', trim($mainTagPathString, '/'));
+        array_pop($pathStringElements);
+
+        return (count($pathStringElements) > 0 ? '/' . implode('/', $pathStringElements) : '') . '/' . $synonymId . '/';
     }
 }

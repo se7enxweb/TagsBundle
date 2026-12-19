@@ -1,18 +1,20 @@
-{% trans_default_domain 'eztags_admin' %}
+{% trans_default_domain 'netgen_tags_admin' %}
 
-{% set can_manipulate_children = is_granted('ez:tags:edit') or is_granted('ez:tags:delete') %}
-{% set can_read = is_granted('ez:tags:read') %}
-{% set can_add = is_granted('ez:tags:add', tag is defined ? tag : null) %}
-{% set can_edit = is_granted('ez:tags:edit') %}
-{% set can_delete = is_granted('ez:tags:delete') %}
+{% set can_manipulate_children = is_granted('ibexa:tags:edit') or is_granted('ibexa:tags:delete') %}
+{% set can_read = is_granted('ibexa:tags:read') %}
+{% set can_add = is_granted('ibexa:tags:add', tag is defined ? tag : null) %}
+{% set can_edit = is_granted('ibexa:tags:edit') %}
+{% set can_delete = is_granted('ibexa:tags:delete') %}
 
 <h3>{{ 'tag.children.title'|trans }} ({{ childrenTags|length }})</h3>
 
-{% if can_add %}
+
     <div class="tags-btn-group">
-        <a href="{{ path('netgen_tags_admin_tag_add_select', {'parentId': tag is defined ? tag.id : 0}) }}" class="tags-btn"><i class="md-icon">add</i>{{ 'tag.add.title'|trans }}</a>
+        <a href="{{ path('netgen_tags_admin_tag_search') }}" class="tags-btn tags-btn-primary"><i class="md-icon">search</i>{{ 'tag.search.search_tags'|trans }}</a>
+        {% if can_add %}
+            <a href="{{ path('netgen_tags_admin_tag_add_select', {'parentId': tag is defined ? tag.id : 0}) }}" class="tags-btn"><i class="md-icon">add</i>{{ 'tag.add.title'|trans }}</a>
+        {% endif %}
     </div>
-{% endif %}
 
 {% if childrenTags is not empty %}
     <form method="post" action="{{ path('netgen_tags_admin_tag_children', {'tagId': tag is defined ? tag.id : 0}) }}">
@@ -35,7 +37,7 @@
                             {% endif %}
                         </td>
                         <td>{{ child.id }}</td>
-                        <td><a href="{{ path('netgen_tags_admin_tag_show', {'tagId': child.id}) }}">{{ netgen_tags_tag_keyword(child) }}</a></td>
+                        <td><a href="{{ path('netgen_tags_admin_tag_show', {'tagId': child.id}) }}">{{ child.keyword }}</a></td>
                         <td>
                             {% for languageCode in child.keywords|keys %}
                                 {% if can_edit %}<a href="{{ path('netgen_tags_admin_tag_update', {'tagId': child.id, 'languageCode': languageCode}) }}">{% endif %}
@@ -52,7 +54,7 @@
         </table>
 
         {% if childrenTags.haveToPaginate() %}
-            {{ pagerfanta( childrenTags, 'eztags_admin' ) }}
+            {{ pagerfanta(childrenTags, 'netgen_tags_admin') }}
         {% endif %}
 
         <div class="tags-btn-group">

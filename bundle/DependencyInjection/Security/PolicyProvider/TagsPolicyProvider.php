@@ -1,21 +1,17 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\DependencyInjection\Security\PolicyProvider;
 
-use eZ\Bundle\EzPublishCoreBundle\DependencyInjection\Security\PolicyProvider\YamlPolicyProvider;
+use Ibexa\Bundle\Core\DependencyInjection\Security\PolicyProvider\YamlPolicyProvider;
 
-class TagsPolicyProvider extends YamlPolicyProvider
+final class TagsPolicyProvider extends YamlPolicyProvider
 {
-    /**
-     * Returns an array of files where the policy configuration lies.
-     * Each file path MUST be absolute.
-     *
-     * @return array
-     */
-    public function getFiles()
+    public function getFiles(): array
     {
         return [
-            __DIR__ . '/../../../Resources/config/policies.yml',
+            __DIR__ . '/../../../Resources/config/policies.yaml',
         ];
     }
 }

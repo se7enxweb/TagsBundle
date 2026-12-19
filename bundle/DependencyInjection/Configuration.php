@@ -1,21 +1,21 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\DependencyInjection;
 
-use eZ\Bundle\EzPublishCoreBundle\DependencyInjection\Configuration\SiteAccessAware\Configuration as SiteAccessConfiguration;
+use Ibexa\Bundle\Core\DependencyInjection\Configuration\SiteAccessAware\Configuration as SiteAccessConfiguration;
 use Symfony\Component\Config\Definition\Builder\TreeBuilder;
 
-class Configuration extends SiteAccessConfiguration
+final class Configuration extends SiteAccessConfiguration
 {
     /**
-     * Generates the configuration tree builder.
-     *
-     * @return \Symfony\Component\Config\Definition\Builder\TreeBuilder The tree builder
+     * @return \Symfony\Component\Config\Definition\Builder\TreeBuilder<'array'>
      */
-    public function getConfigTreeBuilder()
+    public function getConfigTreeBuilder(): TreeBuilder
     {
-        $treeBuilder = new TreeBuilder();
-        $rootNode = $treeBuilder->root('netgen_tags');
+        $treeBuilder = new TreeBuilder('netgen_tags');
+        $rootNode = $treeBuilder->getRootNode();
 
         $this->generateScopeBaseNode($rootNode)
             ->arrayNode('tag_view')
@@ -38,11 +38,6 @@ class Configuration extends SiteAccessConfiguration
                         ->info('Default template used to generate tag view page')
                         ->cannotBeEmpty()
                         ->defaultValue('@NetgenTags/tag/view.html.twig')
-                    ->end()
-                    ->scalarNode('pagelayout')
-                        ->info('Default pagelayout used in tag view page. DEPRECATED in Tags Bundle 3.4 (and will be removed in 4.0) in favor of using the pagelayout configured in eZ Platform.')
-                        ->cannotBeEmpty()
-                        ->defaultValue('@eZDemo/pagelayout.html.twig')
                     ->end()
                     ->scalarNode('path_prefix')
                         ->info('Default path prefix to use when generating tag view links')
@@ -69,11 +64,11 @@ class Configuration extends SiteAccessConfiguration
                 ->info('Template selection settings when displaying a tag')
                 ->useAttributeAsKey('key')
                 ->normalizeKeys(false)
-                ->prototype('array')
+                ->arrayPrototype()
                     ->useAttributeAsKey('key')
                     ->normalizeKeys(false)
                     ->info("View selection rule sets, grouped by view type. Key is the view type (e.g. 'full', 'line', ...)")
-                    ->prototype('array')
+                    ->arrayPrototype()
                         ->children()
                             ->scalarNode('template')->info('Your template path, as @My/subdir/my_template.html.twig')->end()
                             ->scalarNode('controller')
@@ -84,7 +79,7 @@ class Configuration extends SiteAccessConfiguration
                                 ->info('Condition matchers configuration')
                                 ->isRequired()
                                 ->useAttributeAsKey('key')
-                                ->prototype('variable')->end()
+                                ->variablePrototype()->end()
                             ->end()
                             ->arrayNode('params')
                                 ->info('Arbitrary params that will be passed in the TagView object, manageable by tag view provider. Those params will NOT be passed to the resulting view template by default.')
@@ -92,10 +87,10 @@ class Configuration extends SiteAccessConfiguration
                                     [
                                         'foo' => '%some.parameter.reference%',
                                         'osTypes' => ['osx', 'linux', 'windows'],
-                                    ]
+                                    ],
                                 )
                                 ->useAttributeAsKey('key')
-                                ->prototype('variable')->end()
+                                ->variablePrototype()->end()
                             ->end()
                         ->end()
                     ->end()
@@ -105,7 +100,7 @@ class Configuration extends SiteAccessConfiguration
                 ->info('List of available edit views in field edit interface')
                 ->useAttributeAsKey('key')
                 ->normalizeKeys(false)
-                ->prototype('array')
+                ->arrayPrototype()
                     ->children()
                         ->scalarNode('identifier')
                             ->isRequired()
@@ -134,6 +129,16 @@ class Configuration extends SiteAccessConfiguration
                         ->info('Limit to tag children list in admin interface')
                         ->min(0)
                         ->defaultValue(25)
+                    ->end()
+                    ->integerNode('search_limit')
+                        ->info('Limit to tag search result list in admin interface')
+                        ->min(0)
+                        ->defaultValue(25)
+                    ->end()
+                    ->integerNode('tree_limit')
+                        ->info('Limit to tag tree children in admin interface')
+                        ->min(0)
+                        ->defaultValue(0)
                     ->end()
                     ->integerNode('related_content_limit')
                         ->info('Limit to tag related content list in admin interface')

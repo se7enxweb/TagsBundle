@@ -1,8 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Form\Type;
 
-use eZ\Publish\API\Repository\LanguageService;
+use Generator;
+use Ibexa\Contracts\Core\Repository\LanguageService;
+use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
 use Netgen\TagsBundle\API\Repository\Values\Tags\Tag;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\FormInterface;
@@ -10,62 +14,28 @@ use Symfony\Component\Form\FormView;
 use Symfony\Component\OptionsResolver\Options;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
-class TranslationListType extends AbstractType
+use function iterator_to_array;
+
+final class TranslationListType extends AbstractType
 {
-    /**
-     * @var \eZ\Publish\API\Repository\LanguageService
-     */
-    protected $languageService;
+    public function __construct(
+        private LanguageService $languageService,
+        private ConfigResolverInterface $configResolver,
+    ) {}
 
-    /**
-     * @var array
-     */
-    protected $languages;
-
-    /**
-     * LanguageSelectType constructor.
-     *
-     * @param \eZ\Publish\API\Repository\LanguageService $languageService
-     */
-    public function __construct(LanguageService $languageService)
-    {
-        $this->languageService = $languageService;
-    }
-
-    /**
-     * Setter method for array with languages.
-     *
-     * @param array|null $languages
-     */
-    public function setLanguages(array $languages = null)
-    {
-        $this->languages = $languages;
-    }
-
-    /**
-     * {@inheritdoc}
-     */
-    public function configureOptions(OptionsResolver $resolver)
+    public function configureOptions(OptionsResolver $resolver): void
     {
         parent::configureOptions($resolver);
 
-        $choices = [];
+        $languages = $this->configResolver->getParameter('languages');
 
-        if (method_exists($this->languageService, 'loadLanguageListByCode')) {
-            $choices = iterator_to_array(
-                (function () {
-                    foreach ($this->languageService->loadLanguageListByCode($this->languages) as $language) {
-                        yield $language->name => $language->languageCode;
-                    }
-                })()
-            );
-        } else {
-            foreach ($this->languages as $language) {
-                $choices += [
-                    $this->languageService->loadLanguage($language)->name => $language,
-                ];
-            }
-        }
+        $choices = iterator_to_array(
+            (function () use ($languages): Generator {
+                foreach ($this->languageService->loadLanguageListByCode($languages) as $language) {
+                    yield $language->name => $language->languageCode;
+                }
+            })(),
+        );
 
         $resolver
             ->setRequired('tag')
@@ -74,42 +44,35 @@ class TranslationListType extends AbstractType
                 [
                     'tag' => null,
                     'choices' => $choices,
-                    'choices_as_values' => true,
                     'expanded' => true,
                     'multiple' => false,
                     'label' => false,
-                    'data' => function (Options $options) {
+                    'data' => static function (Options $options) use ($languages): ?string {
                         if ($options['tag'] instanceof Tag) {
                             return $options['tag']->mainLanguageCode;
                         }
 
-                        return isset($this->languages[0]) ? $this->languages[0] : null;
+                        return $languages[0] ?? null;
                     },
-                    'preferred_choices' => static function (Options $options) {
+                    'preferred_choices' => static function (Options $options): array {
                         if ($options['tag'] instanceof Tag) {
                             return $options['tag']->languageCodes;
                         }
 
                         return [];
                     },
-                ]
+                ],
             );
     }
 
-    /**
-     * {@inheritdoc}
-     */
-    public function buildView(FormView $view, FormInterface $form, array $options)
+    public function buildView(FormView $view, FormInterface $form, array $options): void
     {
         $view->vars += [
             'tag' => $options['tag'],
         ];
     }
 
-    /**
-     * {@inheritdoc}
-     */
-    public function getParent()
+    public function getParent(): string
     {
         return ChoiceType::class;
     }

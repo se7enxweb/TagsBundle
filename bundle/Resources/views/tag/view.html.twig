@@ -1,9 +1,7 @@
-{% extends ezpublish.configResolver.parameter( 'pagelayout' ) %}
-
-{% set tag_keyword = netgen_tags_tag_keyword( tag ) %}
+{% extends ibexa.configResolver.parameter('page_layout') %}
 
 {% block page_head %}
-    {% set title = tag_keyword %}
+    {% set title = tag.keyword %}
     {{ parent() }}
 {% endblock %}
 
@@ -12,7 +10,7 @@
         <div class="row">
             <div class="span8">
                 <div class="attribute-header">
-                    <h1>{{ tag_keyword }}</h1>
+                    <h1>{{ tag.keyword }}</h1>
                 </div>
 
                 {% if related_content|length > 0 %}
@@ -20,7 +18,7 @@
                         {% for related_content_item in related_content %}
                             {{ render(
                                 controller(
-                                    "ez_content:viewAction", {
+                                    "ibexa_content::viewAction", {
                                         "contentId": related_content_item.id,
                                         "locationId": related_content_item.mainLocationId,
                                         "viewType": "line",
@@ -33,7 +31,7 @@
 
                     {% if related_content.haveToPaginate() %}
                         <div class="pagination-centered">
-                            {{ pagerfanta( related_content, 'twitter_bootstrap_translated' ) }}
+                            {{ pagerfanta(related_content, 'twitter_bootstrap_translated') }}
                         </div>
                     {% endif %}
                 {% endif %}

@@ -1,64 +1,49 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Controller\Admin;
 
+use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
 use Netgen\TagsBundle\API\Repository\TagsService;
 use Netgen\TagsBundle\API\Repository\Values\Tags\Tag;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\Routing\RouterInterface;
-use Symfony\Component\Translation\TranslatorInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
-class TreeController extends Controller
+use function htmlspecialchars;
+use function str_replace;
+
+use const ENT_HTML401;
+use const ENT_QUOTES;
+use const ENT_SUBSTITUTE;
+
+final class TreeController extends Controller
 {
     /**
-     * @var \Netgen\TagsBundle\API\Repository\TagsService
+     * @var array<string, string>
      */
-    protected $tagsService;
+    private array $treeLabels;
 
     /**
-     * @var \Symfony\Component\Translation\TranslatorInterface
+     * @var array<string, string>
      */
-    protected $translator;
+    private array $treeLinks;
 
-    /**
-     * @var \Symfony\Component\Routing\RouterInterface
-     */
-    protected $router;
-
-    /**
-     * @var array
-     */
-    protected $treeLabels;
-
-    /**
-     * @var array
-     */
-    protected $treeLinks;
-
-    /**
-     * TreeController constructor.
-     *
-     * @param \Netgen\TagsBundle\API\Repository\TagsService $tagsService
-     * @param \Symfony\Component\Translation\TranslatorInterface $translator
-     * @param \Symfony\Component\Routing\RouterInterface $router
-     */
     public function __construct(
-        TagsService $tagsService,
-        TranslatorInterface $translator,
-        RouterInterface $router
+        private TagsService $tagsService,
+        private TranslatorInterface $translator,
+        private RouterInterface $router,
+        private ConfigResolverInterface $configResolver,
     ) {
-        $this->tagsService = $tagsService;
-        $this->translator = $translator;
-        $this->router = $router;
-
         $this->treeLabels = [
-            'top_level_tags' => $this->translator->trans('tag.tree.top_level_tags', [], 'eztags_admin'),
-            'add_child' => $this->translator->trans('tag.tree.add_child', [], 'eztags_admin'),
-            'update_tag' => $this->translator->trans('tag.tree.update_tag', [], 'eztags_admin'),
-            'delete_tag' => $this->translator->trans('tag.tree.delete_tag', [], 'eztags_admin'),
-            'merge_tag' => $this->translator->trans('tag.tree.merge_tag', [], 'eztags_admin'),
-            'convert_tag' => $this->translator->trans('tag.tree.convert_tag', [], 'eztags_admin'),
-            'add_synonym' => $this->translator->trans('tag.tree.add_synonym', [], 'eztags_admin'),
+            'top_level_tags' => $this->translator->trans('tag.tree.top_level_tags', [], 'netgen_tags_admin'),
+            'add_child' => $this->translator->trans('tag.tree.add_child', [], 'netgen_tags_admin'),
+            'update_tag' => $this->translator->trans('tag.tree.update_tag', [], 'netgen_tags_admin'),
+            'delete_tag' => $this->translator->trans('tag.tree.delete_tag', [], 'netgen_tags_admin'),
+            'merge_tag' => $this->translator->trans('tag.tree.merge_tag', [], 'netgen_tags_admin'),
+            'convert_tag' => $this->translator->trans('tag.tree.convert_tag', [], 'netgen_tags_admin'),
+            'add_synonym' => $this->translator->trans('tag.tree.add_synonym', [], 'netgen_tags_admin'),
         ];
 
         $this->treeLinks = [
@@ -77,27 +62,23 @@ class TreeController extends Controller
      * Returns JSON string containing all children tags for given tag.
      * It is called in AJAX request from jsTree Javascript plugin to render tree with tags.
      * It supports lazy loading; when a tag is clicked in a tree, it calls this method to fetch it's children.
-     *
-     * @param \Netgen\TagsBundle\API\Repository\Values\Tags\Tag|null $tag
-     * @param int
-     * @param bool $isRoot
-     *
-     * @return \Symfony\Component\HttpFoundation\JsonResponse
      */
-    public function getChildrenAction(Tag $tag = null, $isRoot = false)
+    public function getChildrenAction(?Tag $tag = null, mixed $isRoot = false): JsonResponse
     {
-        $this->denyAccessUnlessGranted('ez:tags:read');
+        $this->denyAccessUnlessGranted('ibexa:tags:read');
 
+        $isRoot = (bool) $isRoot;
         $result = [];
 
-        if ((bool) $isRoot) {
-            $result[] = $tag instanceof Tag ?
-                $this->getTagTreeData($tag, $isRoot) :
-                $this->getRootTreeData();
+        if ($isRoot) {
+            $result[] = $tag instanceof Tag
+                ? $this->getTagTreeData($tag, true)
+                : $this->getRootTreeData();
         } else {
-            $childrenTags = $this->tagsService->loadTagChildren($tag);
-            foreach ($childrenTags as $tag) {
-                $result[] = $this->getTagTreeData($tag, $isRoot);
+            $treeLimit = $this->configResolver->getParameter('admin.tree_limit', 'netgen_tags');
+            $childrenTags = $this->tagsService->loadTagChildren($tag, 0, $treeLimit > 0 ? $treeLimit : -1);
+            foreach ($childrenTags as $childTag) {
+                $result[] = $this->getTagTreeData($childTag);
             }
         }
 
@@ -106,10 +87,8 @@ class TreeController extends Controller
 
     /**
      * Generates data for root of the tree.
-     *
-     * @return array
      */
-    protected function getRootTreeData()
+    private function getRootTreeData(): array
     {
         return [
             'id' => '0',
@@ -127,7 +106,7 @@ class TreeController extends Controller
                 'context_menu' => [
                     [
                         'name' => 'add_child',
-                        'url' => str_replace(':parentId', 0, $this->treeLinks['add_child']),
+                        'url' => str_replace(':parentId', '0', $this->treeLinks['add_child']),
                         'text' => $this->treeLabels['add_child'],
                     ],
                 ],
@@ -137,23 +116,18 @@ class TreeController extends Controller
 
     /**
      * Generates data, for given tag, which will be converted to JSON:.
-     *
-     * @param \Netgen\TagsBundle\API\Repository\Values\Tags\Tag $tag
-     * @param bool $isRoot
-     *
-     * @return array
      */
-    protected function getTagTreeData(Tag $tag, $isRoot = false)
+    private function getTagTreeData(Tag $tag, bool $isRoot = false): array
     {
         $synonymCount = $this->tagsService->getTagSynonymCount($tag);
 
         return [
             'id' => $tag->id,
             'parent' => $isRoot ? '#' : $tag->parentTagId,
-            'text' => $synonymCount > 0 ? $tag->keyword . ' (+' . $synonymCount . ')' : $tag->keyword,
+            'text' => $synonymCount > 0 ? $this->escape($tag->keyword) . ' (+' . $synonymCount . ')' : $this->escape($tag->keyword),
             'children' => $this->tagsService->getTagChildrenCount($tag) > 0,
             'a_attr' => [
-                'href' => str_replace(':tagId', $tag->id, $this->treeLinks['show_tag']),
+                'href' => str_replace(':tagId', (string) $tag->id, $this->treeLinks['show_tag']),
                 'rel' => $tag->id,
             ],
             'state' => [
@@ -163,36 +137,41 @@ class TreeController extends Controller
                 'context_menu' => [
                     [
                         'name' => 'add_child',
-                        'url' => str_replace(':parentId', $tag->id, $this->treeLinks['add_child']),
+                        'url' => str_replace(':parentId', (string) $tag->id, $this->treeLinks['add_child']),
                         'text' => $this->treeLabels['add_child'],
                     ],
                     [
                         'name' => 'update_tag',
-                        'url' => str_replace(':tagId', $tag->id, $this->treeLinks['update_tag']),
+                        'url' => str_replace(':tagId', (string) $tag->id, $this->treeLinks['update_tag']),
                         'text' => $this->treeLabels['update_tag'],
                     ],
                     [
                         'name' => 'delete_tag',
-                        'url' => str_replace(':tagId', $tag->id, $this->treeLinks['delete_tag']),
+                        'url' => str_replace(':tagId', (string) $tag->id, $this->treeLinks['delete_tag']),
                         'text' => $this->treeLabels['delete_tag'],
                     ],
                     [
                         'name' => 'merge_tag',
-                        'url' => str_replace(':tagId', $tag->id, $this->treeLinks['merge_tag']),
+                        'url' => str_replace(':tagId', (string) $tag->id, $this->treeLinks['merge_tag']),
                         'text' => $this->treeLabels['merge_tag'],
                     ],
                     [
                         'name' => 'add_synonym',
-                        'url' => str_replace(':mainTagId', $tag->id, $this->treeLinks['add_synonym']),
+                        'url' => str_replace(':mainTagId', (string) $tag->id, $this->treeLinks['add_synonym']),
                         'text' => $this->treeLabels['add_synonym'],
                     ],
                     [
                         'name' => 'convert_tag',
-                        'url' => str_replace(':tagId', $tag->id, $this->treeLinks['convert_tag']),
+                        'url' => str_replace(':tagId', (string) $tag->id, $this->treeLinks['convert_tag']),
                         'text' => $this->treeLabels['convert_tag'],
                     ],
                 ],
             ],
         ];
+    }
+
+    private function escape(string $string): string
+    {
+        return htmlspecialchars($string, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401, 'UTF-8');
     }
 }

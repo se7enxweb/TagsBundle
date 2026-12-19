@@ -1,12 +1,15 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Controller\Admin;
 
-use eZ\Publish\API\Repository\ContentTypeService;
-use eZ\Publish\API\Repository\Exceptions\NotFoundException;
-use eZ\Publish\API\Repository\SearchService;
+use Ibexa\Contracts\Core\Repository\ContentTypeService;
+use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
 use Netgen\TagsBundle\API\Repository\TagsService;
 use Netgen\TagsBundle\API\Repository\Values\Tags\Tag;
+use Netgen\TagsBundle\Core\Pagination\Pagerfanta\ChildrenTagsAdapter;
+use Netgen\TagsBundle\Core\Pagination\Pagerfanta\SearchTagsAdapter;
 use Netgen\TagsBundle\Form\Type\CopyTagsType;
 use Netgen\TagsBundle\Form\Type\LanguageSelectType;
 use Netgen\TagsBundle\Form\Type\MoveTagsType;
@@ -14,71 +17,28 @@ use Netgen\TagsBundle\Form\Type\TagConvertType;
 use Netgen\TagsBundle\Form\Type\TagCreateType;
 use Netgen\TagsBundle\Form\Type\TagMergeType;
 use Netgen\TagsBundle\Form\Type\TagUpdateType;
-use Pagerfanta\Adapter\AdapterInterface;
 use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\Translation\TranslatorInterface;
+use Symfony\Component\HttpFoundation\Response;
 
-class TagController extends Controller
+use function count;
+use function in_array;
+use function mb_trim;
+
+final class TagController extends Controller
 {
-    /**
-     * @var \Netgen\TagsBundle\API\Repository\TagsService
-     */
-    protected $tagsService;
-
-    /**
-     * @var \eZ\Publish\API\Repository\ContentTypeService
-     */
-    protected $contentTypeService;
-
-    /**
-     * @var \eZ\Publish\API\Repository\SearchService
-     */
-    protected $searchService;
-
-    /**
-     * @var \Symfony\Component\Translation\TranslatorInterface
-     */
-    protected $translator;
-
-    /**
-     * @var \Pagerfanta\Adapter\AdapterInterface
-     */
-    protected $tagChildrenAdapter;
-
-    /**
-     * TagController constructor.
-     *
-     * @param \Netgen\TagsBundle\API\Repository\TagsService $tagsService
-     * @param \eZ\Publish\API\Repository\ContentTypeService $contentTypeService
-     * @param \eZ\Publish\API\Repository\SearchService $searchService
-     * @param \Symfony\Component\Translation\TranslatorInterface $translator
-     * @param \Pagerfanta\Adapter\AdapterInterface $tagChildrenAdapter
-     */
     public function __construct(
-        TagsService $tagsService,
-        ContentTypeService $contentTypeService,
-        SearchService $searchService,
-        TranslatorInterface $translator,
-        AdapterInterface $tagChildrenAdapter
-    ) {
-        $this->tagsService = $tagsService;
-        $this->contentTypeService = $contentTypeService;
-        $this->searchService = $searchService;
-        $this->translator = $translator;
-        $this->tagChildrenAdapter = $tagChildrenAdapter;
-    }
+        private TagsService $tagsService,
+        private ContentTypeService $contentTypeService,
+        private ChildrenTagsAdapter $tagChildrenAdapter,
+        private SearchTagsAdapter $searchTagsAdapter,
+    ) {}
 
     /**
      * Rendering a view which shows tag or synonym details.
-     *
-     * @param \Symfony\Component\HttpFoundation\Request $request
-     * @param \Netgen\TagsBundle\API\Repository\Values\Tags\Tag $tag
-     *
-     * @return \Symfony\Component\HttpFoundation\Response
      */
-    public function showTagAction(Request $request, Tag $tag = null)
+    public function showTagAction(Request $request, ?Tag $tag = null): Response
     {
-        $this->denyAccessUnlessGranted('ez:tags:read');
+        $this->denyAccessUnlessGranted('ibexa:tags:read');
 
         $data = [];
 
@@ -89,8 +49,8 @@ class TagController extends Controller
             $pager = $this->createPager(
                 $this->tagChildrenAdapter,
                 $currentPage,
-                $configResolver->getParameter('admin.children_limit', 'eztags'),
-                $tag
+                $configResolver->getParameter('admin.children_limit', 'netgen_tags'),
+                $tag,
             );
 
             $data += [
@@ -101,7 +61,7 @@ class TagController extends Controller
         if (!$tag instanceof Tag) {
             return $this->render(
                 '@NetgenTags/admin/tag/dashboard.html.twig',
-                $data
+                $data,
             );
         }
 
@@ -119,31 +79,26 @@ class TagController extends Controller
 
         return $this->render(
             '@NetgenTags/admin/tag/show.html.twig',
-            $data
+            $data,
         );
     }
 
     /**
      * This method is called for add new tag action without selected language.
      * It renders a form to select language for the keyword of new tag.
-     *
-     * @param \Symfony\Component\HttpFoundation\Request $request
-     * @param \Netgen\TagsBundle\API\Repository\Values\Tags\Tag $parentTag
-     *
-     * @return \Symfony\Component\HttpFoundation\RedirectResponse|\Symfony\Component\HttpFoundation\Response
      */
-    public function addTagSelectAction(Request $request, Tag $parentTag = null)
+    public function addTagSelectAction(Request $request, ?Tag $parentTag = null): Response
     {
-        $this->denyAccessUnlessGranted('ez:tags:add', $parentTag);
+        $this->denyAccessUnlessGranted('ibexa:tags:add', $parentTag);
 
         $availableLanguages = $this->getConfigResolver()->getParameter('languages');
         if (count($availableLanguages) === 1) {
             return $this->redirectToRoute(
                 'netgen_tags_admin_tag_add',
                 [
-                    'parentId' => $parentTag !== null ? $parentTag->id : 0,
+                    'parentId' => $parentTag->id ?? 0,
                     'languageCode' => $availableLanguages[0],
-                ]
+                ],
             );
         }
 
@@ -152,7 +107,7 @@ class TagController extends Controller
             null,
             [
                 'action' => $request->getPathInfo(),
-            ]
+            ],
         );
 
         $form->handleRequest($request);
@@ -161,9 +116,9 @@ class TagController extends Controller
             return $this->redirectToRoute(
                 'netgen_tags_admin_tag_add',
                 [
-                    'parentId' => $parentTag !== null ? $parentTag->id : 0,
+                    'parentId' => $parentTag->id ?? 0,
                     'languageCode' => $form->getData()['languageCode'],
-                ]
+                ],
             );
         }
 
@@ -171,27 +126,21 @@ class TagController extends Controller
             '@NetgenTags/admin/tag/select_translation.html.twig',
             [
                 'form' => $form->createView(),
-            ]
+            ],
         );
     }
 
     /**
      * This method renders view with a form for adding new tag.
      * After form is being submitted, it stores new tag and redirects to it.
-     *
-     * @param \Symfony\Component\HttpFoundation\Request $request
-     * @param string $languageCode
-     * @param \Netgen\TagsBundle\API\Repository\Values\Tags\Tag $parentTag
-     *
-     * @return \Symfony\Component\HttpFoundation\RedirectResponse|\Symfony\Component\HttpFoundation\Response
      */
-    public function addTagAction(Request $request, $languageCode, Tag $parentTag = null)
+    public function addTagAction(Request $request, string $languageCode, ?Tag $parentTag = null): Response
     {
-        $this->denyAccessUnlessGranted('ez:tags:add', $parentTag);
+        $this->denyAccessUnlessGranted('ibexa:tags:add', $parentTag);
 
         $tagCreateStruct = $this->tagsService->newTagCreateStruct(
-            $parentTag ? $parentTag->id : 0,
-            $languageCode
+            $parentTag instanceof Tag ? $parentTag->id : 0,
+            $languageCode,
         );
 
         $form = $this->createForm(
@@ -199,7 +148,7 @@ class TagController extends Controller
             $tagCreateStruct,
             [
                 'action' => $request->getPathInfo(),
-            ]
+            ],
         );
 
         $form->handleRequest($request);
@@ -217,22 +166,17 @@ class TagController extends Controller
             [
                 'form' => $form->createView(),
                 'parentTag' => $parentTag,
-            ]
+            ],
         );
     }
 
     /**
      * This method is called for update tag or synonym action without selected language.
      * It renders a form to select language for which the user wants to update keyword of the tag or synonym.
-     *
-     * @param \Symfony\Component\HttpFoundation\Request $request
-     * @param \Netgen\TagsBundle\API\Repository\Values\Tags\Tag $tag
-     *
-     * @return \Symfony\Component\HttpFoundation\RedirectResponse|\Symfony\Component\HttpFoundation\Response
      */
-    public function updateTagSelectAction(Request $request, Tag $tag)
+    public function updateTagSelectAction(Request $request, Tag $tag): Response
     {
-        $this->denyAccessUnlessGranted('ez:tags:edit' . ($tag->isSynonym() ? 'synonym' : ''));
+        $this->denyAccessUnlessGranted('ibexa:tags:edit' . ($tag->isSynonym() ? 'synonym' : ''));
 
         $availableLanguages = $this->getConfigResolver()->getParameter('languages');
         if (count($availableLanguages) === 1) {
@@ -241,7 +185,7 @@ class TagController extends Controller
                 [
                     'tagId' => $tag->id,
                     'languageCode' => $availableLanguages[0],
-                ]
+                ],
             );
         }
 
@@ -251,7 +195,7 @@ class TagController extends Controller
             [
                 'action' => $request->getPathInfo(),
                 'tag' => $tag,
-            ]
+            ],
         );
 
         $form->handleRequest($request);
@@ -262,7 +206,7 @@ class TagController extends Controller
                 [
                     'tagId' => $tag->id,
                     'languageCode' => $form->getData()['languageCode'],
-                ]
+                ],
             );
         }
 
@@ -271,30 +215,24 @@ class TagController extends Controller
             [
                 'form' => $form->createView(),
                 'tag' => $tag,
-            ]
+            ],
         );
     }
 
     /**
      * This method renders view with a form for updating a tag or synonym.
      * After form is being submitted, it updates the tag or synonym and redirects to it.
-     *
-     * @param \Symfony\Component\HttpFoundation\Request $request
-     * @param \Netgen\TagsBundle\API\Repository\Values\Tags\Tag $tag
-     * @param string $languageCode
-     *
-     * @return \Symfony\Component\HttpFoundation\Response
      */
-    public function updateTagAction(Request $request, Tag $tag, $languageCode)
+    public function updateTagAction(Request $request, Tag $tag, string $languageCode): Response
     {
-        $this->denyAccessUnlessGranted('ez:tags:edit' . ($tag->isSynonym() ? 'synonym' : ''));
+        $this->denyAccessUnlessGranted('ibexa:tags:edit' . ($tag->isSynonym() ? 'synonym' : ''));
 
         $tagUpdateStruct = $this->tagsService->newTagUpdateStruct();
         $tagUpdateStruct->remoteId = $tag->remoteId;
         $tagUpdateStruct->alwaysAvailable = $tag->alwaysAvailable;
 
         foreach ($tag->keywords as $keywordLanguageCode => $keyword) {
-            $tagUpdateStruct->setKeyword($keyword, $keywordLanguageCode);
+            $tagUpdateStruct->setKeyword($keyword ?? '', $keywordLanguageCode);
         }
 
         $form = $this->createForm(
@@ -304,7 +242,7 @@ class TagController extends Controller
                 'action' => $request->getPathInfo(),
                 'languageCode' => $languageCode,
                 'tag' => $tag,
-            ]
+            ],
         );
 
         $form->handleRequest($request);
@@ -322,7 +260,7 @@ class TagController extends Controller
             [
                 'form' => $form->createView(),
                 'tag' => $tag,
-            ]
+            ],
         );
     }
 
@@ -330,18 +268,13 @@ class TagController extends Controller
      * This method is called for delete tag or synonym action.
      * It shows a confirmation view.
      * If form has been submitted, it deletes the tag or synonym and redirects to dashboard.
-     *
-     * @param \Symfony\Component\HttpFoundation\Request $request
-     * @param \Netgen\TagsBundle\API\Repository\Values\Tags\Tag $tag
-     *
-     * @return \Symfony\Component\HttpFoundation\RedirectResponse|\Symfony\Component\HttpFoundation\Response
      */
-    public function deleteTagAction(Request $request, Tag $tag)
+    public function deleteTagAction(Request $request, Tag $tag): Response
     {
-        $this->denyAccessUnlessGranted('ez:tags:delete' . ($tag->isSynonym() ? 'synonym' : ''));
+        $this->denyAccessUnlessGranted('ibexa:tags:delete' . ($tag->isSynonym() ? 'synonym' : ''));
 
         if ($request->request->has('DeleteTagButton')) {
-            if (!$this->isCsrfTokenValid('eztags_admin', $request->request->get('_csrf_token'))) {
+            if (!$this->isCsrfTokenValid('netgen_tags_admin', (string) ($request->request->get('_csrf_token') ?? ''))) {
                 $this->addFlashMessage('errors', 'invalid_csrf_token');
 
                 return $this->redirectToTag($tag);
@@ -358,7 +291,7 @@ class TagController extends Controller
             '@NetgenTags/admin/tag/delete.html.twig',
             [
                 'tag' => $tag,
-            ]
+            ],
         );
     }
 
@@ -366,15 +299,10 @@ class TagController extends Controller
      * This method is called for merge tag action.
      * It shows a confirmation view.
      * If form has been submitted, it merges tags and redirects to source tag.
-     *
-     * @param \Symfony\Component\HttpFoundation\Request $request
-     * @param \Netgen\TagsBundle\API\Repository\Values\Tags\Tag $tag
-     *
-     * @return \Symfony\Component\HttpFoundation\RedirectResponse|\Symfony\Component\HttpFoundation\Response
      */
-    public function mergeTagAction(Request $request, Tag $tag)
+    public function mergeTagAction(Request $request, Tag $tag): Response
     {
-        $this->denyAccessUnlessGranted('ez:tags:merge');
+        $this->denyAccessUnlessGranted('ibexa:tags:merge');
 
         $form = $this->createForm(
             TagMergeType::class,
@@ -382,7 +310,7 @@ class TagController extends Controller
             [
                 'tag' => $tag,
                 'action' => $request->getPathInfo(),
-            ]
+            ],
         );
 
         $form->handleRequest($request);
@@ -398,7 +326,7 @@ class TagController extends Controller
                 [
                     '%tagKeyword%' => $tag->keyword,
                     '%sourceTagKeyword%' => $sourceTag->keyword,
-                ]
+                ],
             );
 
             return $this->redirectToTag($sourceTag);
@@ -409,7 +337,7 @@ class TagController extends Controller
             [
                 'form' => $form->createView(),
                 'tag' => $tag,
-            ]
+            ],
         );
     }
 
@@ -417,15 +345,10 @@ class TagController extends Controller
      * This method is called for convert tag to synonym action.
      * It shows a confirmation view.
      * If form has been submitted, it converts the tag to synonym and redirects to newly created synonym.
-     *
-     * @param \Symfony\Component\HttpFoundation\Request $request
-     * @param \Netgen\TagsBundle\API\Repository\Values\Tags\Tag $tag
-     *
-     * @return \Symfony\Component\HttpFoundation\RedirectResponse|\Symfony\Component\HttpFoundation\Response
      */
-    public function convertToSynonymAction(Request $request, Tag $tag)
+    public function convertToSynonymAction(Request $request, Tag $tag): Response
     {
-        $this->denyAccessUnlessGranted('ez:tags:makesynonym');
+        $this->denyAccessUnlessGranted('ibexa:tags:makesynonym');
 
         $form = $this->createForm(
             TagConvertType::class,
@@ -433,7 +356,7 @@ class TagController extends Controller
             [
                 'tag' => $tag,
                 'action' => $request->getPathInfo(),
-            ]
+            ],
         );
 
         $form->handleRequest($request);
@@ -449,7 +372,7 @@ class TagController extends Controller
                 [
                     '%tagKeyword%' => $tag->keyword,
                     '%mainTagKeyword%' => $mainTag->keyword,
-                ]
+                ],
             );
 
             return $this->redirectToTag($mainTag);
@@ -460,7 +383,7 @@ class TagController extends Controller
             [
                 'form' => $form->createView(),
                 'tag' => $tag,
-            ]
+            ],
         );
     }
 
@@ -468,17 +391,12 @@ class TagController extends Controller
      * This method is called from a form with each tag or synonym's translations table.
      * An action is defined with one of the three buttons in form which can be pressed.
      * It can remove selected translation, set it as main language, or set AlwaysAvailable property of a tag.
-     *
-     * @param \Symfony\Component\HttpFoundation\Request $request
-     * @param \Netgen\TagsBundle\API\Repository\Values\Tags\Tag $tag
-     *
-     * @return \Symfony\Component\HttpFoundation\RedirectResponse|\Symfony\Component\HttpFoundation\Response
      */
-    public function translationAction(Request $request, Tag $tag)
+    public function translationAction(Request $request, Tag $tag): Response
     {
-        $this->denyAccessUnlessGranted('ez:tags:edit' . ($tag->isSynonym() ? 'synonym' : ''));
+        $this->denyAccessUnlessGranted('ibexa:tags:edit' . ($tag->isSynonym() ? 'synonym' : ''));
 
-        if (!$this->isCsrfTokenValid('eztags_admin', $request->request->get('_csrf_token'))) {
+        if (!$this->isCsrfTokenValid('netgen_tags_admin', (string) ($request->request->get('_csrf_token') ?? ''))) {
             $this->addFlashMessage('errors', 'invalid_csrf_token');
 
             return $this->redirectToTag($tag);
@@ -487,13 +405,14 @@ class TagController extends Controller
         $tagUpdateStruct = $this->tagsService->newTagUpdateStruct();
 
         if ($request->request->has('RemoveTranslationButton')) {
-            if (empty($request->request->get('Locale'))) {
+            if (($request->request->get('Locale') ?? '') === '') {
                 $this->addFlashMessage('errors', 'no_translation_selected');
 
                 return $this->redirectToTag($tag);
             }
 
-            $locales = $request->request->get('Locale');
+            /** @var string[] $locales */
+            $locales = $request->request->all('Locale');
 
             $newKeywords = $tag->keywords;
 
@@ -508,7 +427,7 @@ class TagController extends Controller
                     $tagUpdateStruct = $this->tagsService->newTagUpdateStruct();
 
                     foreach ($newKeywords as $languageCode => $keyword) {
-                        $tagUpdateStruct->setKeyword($keyword, $languageCode);
+                        $tagUpdateStruct->setKeyword($keyword ?? '', $languageCode);
                     }
 
                     $this->tagsService->updateTag($tag, $tagUpdateStruct);
@@ -539,31 +458,28 @@ class TagController extends Controller
 
     /**
      * Action that handles redirection for actions on multiple tags children.
-     *
-     * @param \Symfony\Component\HttpFoundation\Request $request
-     * @param \Netgen\TagsBundle\API\Repository\Values\Tags\Tag $tag
-     *
-     * @return \Symfony\Component\HttpFoundation\Response
      */
-    public function childrenAction(Request $request, Tag $tag = null)
+    public function childrenAction(Request $request, ?Tag $tag = null): Response
     {
-        if (empty($request->request->get('Tags'))) {
+        if (count((array) $request->request->get('Tags')) === 0) {
             $this->addFlashMessage('errors', 'no_selected_tags');
 
             return $this->redirectToTag($tag);
         }
 
-        $this->get('session')->set(
-            'ngtags_tag_ids',
-            $request->request->get('Tags')
-        );
+        if ($request->hasSession()) {
+            $request->getSession()->set(
+                'ngtags_tag_ids',
+                $request->request->get('Tags'),
+            );
+        }
 
         if ($request->request->has('MoveTagsAction')) {
             return $this->redirectToRoute(
                 'netgen_tags_admin_tag_move_tags',
                 [
-                    'parentId' => $tag !== null ? $tag->id : 0,
-                ]
+                    'parentId' => $tag->id ?? 0,
+                ],
             );
         }
 
@@ -571,8 +487,8 @@ class TagController extends Controller
             return $this->redirectToRoute(
                 'netgen_tags_admin_tag_copy_tags',
                 [
-                    'parentId' => $tag !== null ? $tag->id : 0,
-                ]
+                    'parentId' => $tag->id ?? 0,
+                ],
             );
         }
 
@@ -580,8 +496,8 @@ class TagController extends Controller
             return $this->redirectToRoute(
                 'netgen_tags_admin_tag_delete_tags',
                 [
-                    'parentId' => $tag !== null ? $tag->id : 0,
-                ]
+                    'parentId' => $tag->id ?? 0,
+                ],
             );
         }
 
@@ -592,27 +508,23 @@ class TagController extends Controller
      * This method is called from a form containing all children tags of a tag.
      * It shows a confirmation view.
      * If form has been submitted, it moves selected children and all its children tags to a new parent.
-     *
-     * @param \Symfony\Component\HttpFoundation\Request $request
-     * @param \Netgen\TagsBundle\API\Repository\Values\Tags\Tag $parentTag
-     *
-     * @return \Symfony\Component\HttpFoundation\Response
      */
-    public function moveTagsAction(Request $request, Tag $parentTag = null)
+    public function moveTagsAction(Request $request, ?Tag $parentTag = null): Response
     {
-        $this->denyAccessUnlessGranted('ez:tags:edit');
+        $this->denyAccessUnlessGranted('ibexa:tags:edit');
 
-        $tagIds = $request->request->has('Tags') ?
-            $request->request->get('Tags') :
-            $this->get('session')->get('ngtags_tag_ids');
+        $tagIds = $request->hasSession() ? $request->getSession()->get('ngtags_tag_ids') : [];
+        if ($request->request->has('Tags')) {
+            $tagIds = $request->request->all('Tags');
+        }
 
-        if (empty($tagIds)) {
+        if (count($tagIds) === 0) {
             return $this->redirectToTag($parentTag);
         }
 
         $tags = [];
         foreach ($tagIds as $tagId) {
-            $tags[] = $this->tagsService->loadTag($tagId);
+            $tags[] = $this->tagsService->loadTag((int) $tagId);
         }
 
         $form = $this->createForm(
@@ -623,7 +535,7 @@ class TagController extends Controller
             [
                 'tags' => $tags,
                 'action' => $request->getPathInfo(),
-            ]
+            ],
         );
 
         $form->handleRequest($request);
@@ -631,7 +543,7 @@ class TagController extends Controller
         if ($form->isSubmitted() && $form->isValid()) {
             try {
                 $newParentTag = $this->tagsService->loadTag($form->getData()['parentTag']);
-            } catch (NotFoundException $exception) {
+            } catch (NotFoundException) {
                 $newParentTag = null;
             }
 
@@ -647,10 +559,10 @@ class TagController extends Controller
         return $this->render(
             '@NetgenTags/admin/tag/move_tags.html.twig',
             [
-                'parentTag' => $parentTag ?: null,
+                'parentTag' => $parentTag,
                 'tags' => $tags,
                 'form' => $form->createView(),
-            ]
+            ],
         );
     }
 
@@ -658,27 +570,23 @@ class TagController extends Controller
      * This method is called from a form containing all children tags of a tag.
      * It shows a confirmation view.
      * If form has been submitted, it copies selected children and all its children tags to a new parent.
-     *
-     * @param \Symfony\Component\HttpFoundation\Request $request
-     * @param \Netgen\TagsBundle\API\Repository\Values\Tags\Tag $parentTag
-     *
-     * @return \Symfony\Component\HttpFoundation\Response
      */
-    public function copyTagsAction(Request $request, Tag $parentTag = null)
+    public function copyTagsAction(Request $request, ?Tag $parentTag = null): Response
     {
-        $this->denyAccessUnlessGranted('ez:tags:read');
+        $this->denyAccessUnlessGranted('ibexa:tags:read');
 
-        $tagIds = $request->request->has('Tags') ?
-            $request->request->get('Tags') :
-            $this->get('session')->get('ngtags_tag_ids');
+        $tagIds = $request->hasSession() ? $request->getSession()->get('ngtags_tag_ids') : [];
+        if ($request->request->has('Tags')) {
+            $tagIds = $request->request->all('Tags');
+        }
 
-        if (empty($tagIds)) {
+        if (count($tagIds) === 0) {
             return $this->redirectToTag($parentTag);
         }
 
         $tags = [];
         foreach ($tagIds as $tagId) {
-            $tags[] = $this->tagsService->loadTag($tagId);
+            $tags[] = $this->tagsService->loadTag((int) $tagId);
         }
 
         $form = $this->createForm(
@@ -689,7 +597,7 @@ class TagController extends Controller
             [
                 'tags' => $tags,
                 'action' => $request->getPathInfo(),
-            ]
+            ],
         );
 
         $form->handleRequest($request);
@@ -697,7 +605,7 @@ class TagController extends Controller
         if ($form->isSubmitted() && $form->isValid()) {
             try {
                 $newParentTag = $this->tagsService->loadTag($form->getData()['parentTag']);
-            } catch (NotFoundException $exception) {
+            } catch (NotFoundException) {
                 $newParentTag = null;
             }
 
@@ -713,10 +621,10 @@ class TagController extends Controller
         return $this->render(
             '@NetgenTags/admin/tag/copy_tags.html.twig',
             [
-                'parentTag' => $parentTag ?: null,
+                'parentTag' => $parentTag,
                 'tags' => $tags,
                 'form' => $form->createView(),
-            ]
+            ],
         );
     }
 
@@ -724,31 +632,27 @@ class TagController extends Controller
      * This method is called from a form containing all children tags of a tag.
      * It shows a confirmation view.
      * If form has been submitted, it deletes selected children tags.
-     *
-     * @param \Symfony\Component\HttpFoundation\Request $request
-     * @param \Netgen\TagsBundle\API\Repository\Values\Tags\Tag $parentTag
-     *
-     * @return \Symfony\Component\HttpFoundation\Response
      */
-    public function deleteTagsAction(Request $request, Tag $parentTag = null)
+    public function deleteTagsAction(Request $request, ?Tag $parentTag = null): Response
     {
-        $this->denyAccessUnlessGranted('ez:tags:delete');
+        $this->denyAccessUnlessGranted('ibexa:tags:delete');
 
-        $tagIds = $request->request->has('Tags') ?
-            $request->request->get('Tags') :
-            $this->get('session')->get('ngtags_tag_ids');
+        $tagIds = $request->hasSession() ? $request->getSession()->get('ngtags_tag_ids') : [];
+        if ($request->request->has('Tags')) {
+            $tagIds = $request->request->all('Tags');
+        }
 
-        if (empty($tagIds)) {
+        if (count($tagIds) === 0) {
             return $this->redirectToTag($parentTag);
         }
 
         $tags = [];
         foreach ($tagIds as $tagId) {
-            $tags[] = $this->tagsService->loadTag($tagId);
+            $tags[] = $this->tagsService->loadTag((int) $tagId);
         }
 
         if ($request->request->has('DeleteTagsButton')) {
-            if (!$this->isCsrfTokenValid('eztags_admin', $request->request->get('_csrf_token'))) {
+            if (!$this->isCsrfTokenValid('netgen_tags_admin', (string) ($request->request->get('_csrf_token') ?? ''))) {
                 $this->addFlashMessage('errors', 'invalid_csrf_token');
 
                 return $this->redirectToTag($parentTag);
@@ -766,20 +670,47 @@ class TagController extends Controller
         return $this->render(
             '@NetgenTags/admin/tag/delete_tags.html.twig',
             [
-                'parentTag' => $parentTag ?: null,
+                'parentTag' => $parentTag,
                 'tags' => $tags,
-            ]
+            ],
+        );
+    }
+
+    public function searchTagsAction(Request $request): Response
+    {
+        $this->denyAccessUnlessGranted('ibexa:tags:read');
+
+        $tags = [];
+        $searchText = mb_trim($request->query->get('searchText') ?? '');
+
+        if ($searchText !== '') {
+            $page = $request->query->getInt('page', 1);
+            $configResolver = $this->getConfigResolver();
+            $limit = $configResolver->getParameter('admin.search_limit', 'netgen_tags');
+            $language = $configResolver->getParameter('languages')[0];
+
+            $this->searchTagsAdapter->setSearchText($searchText);
+            $this->searchTagsAdapter->setLanguage($language);
+
+            $tags = $this->createPager(
+                $this->searchTagsAdapter,
+                $page,
+                $limit,
+            );
+        }
+
+        return $this->render(
+            '@NetgenTags/admin/tag/search.html.twig',
+            [
+                'pager' => $tags,
+            ],
         );
     }
 
     /**
      * Returns an array with subtree limitations for given tag.
-     *
-     * @param \Netgen\TagsBundle\API\Repository\Values\Tags\Tag $tag
-     *
-     * @return array
      */
-    protected function getSubtreeLimitations(Tag $tag)
+    private function getSubtreeLimitations(Tag $tag): array
     {
         $result = [];
 
@@ -788,10 +719,7 @@ class TagController extends Controller
                 foreach ($contentType->getFieldDefinitions() as $fieldDefinition) {
                     if ($fieldDefinition->fieldTypeIdentifier === 'eztags') {
                         $validatorConfiguration = $fieldDefinition->getValidatorConfiguration();
-                        if (
-                            !empty($validatorConfiguration['TagsValueValidator']['subTreeLimit']) &&
-                            $validatorConfiguration['TagsValueValidator']['subTreeLimit'] === $tag->id
-                        ) {
+                        if (($validatorConfiguration['TagsValueValidator']['subTreeLimit'] ?? null) === $tag->id) {
                             $result[] = [
                                 'contentTypeId' => $contentType->id,
                                 'attributeIdentifier' => $fieldDefinition->identifier,

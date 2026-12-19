@@ -1,22 +1,18 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\API\Repository\Values\Tags;
 
-use eZ\Publish\API\Repository\Values\ValueObject;
+use Ibexa\Contracts\Core\Repository\Values\ValueObject;
 
 /**
- * @property-read \Netgen\TagsBundle\API\Repository\Values\Tags\Tag[] $tags Found tags
+ * @property-read \Netgen\TagsBundle\API\Repository\Values\Tags\TagList $tags Found tags
  * @property-read int $totalCount Total count of the search
  */
-class SearchResult extends ValueObject
+final class SearchResult extends ValueObject
 {
-    /**
-     * @var \Netgen\TagsBundle\API\Repository\Values\Tags\Tag[]
-     */
-    protected $tags;
+    protected TagList $tags;
 
-    /**
-     * @var int
-     */
-    protected $totalCount;
+    protected int $totalCount;
 }

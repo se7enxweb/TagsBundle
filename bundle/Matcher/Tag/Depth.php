@@ -1,20 +1,15 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Matcher\Tag;
 
-use eZ\Publish\Core\MVC\Symfony\View\View;
+use Ibexa\Core\MVC\Symfony\View\View;
 use Netgen\TagsBundle\View\TagValueView;
 
-class Depth extends MultipleValued
+final class Depth extends MultipleValued
 {
-    /**
-     * Matches the $view against a set of matchers.
-     *
-     * @param \eZ\Publish\Core\MVC\Symfony\View\View $view
-     *
-     * @return bool
-     */
-    public function match(View $view)
+    public function match(View $view): bool
     {
         if (!$view instanceof TagValueView) {
             return false;
