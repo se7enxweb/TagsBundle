@@ -127,8 +127,8 @@ final class DoctrineDatabaseTest extends TestCase
             ['path_string', '/8/7/40/'],
             ['modified', 1308153110],
             ['remote_id', '182be0c5cdcd5072bb1864cdee4d3d6e'],
-            ['main_language_id', 8],
-            ['language_mask', 8],
+            ['main_language_id', 2],
+            ['language_mask', 2],
         ];
     }
 
@@ -310,8 +310,8 @@ final class DoctrineDatabaseTest extends TestCase
             ['path_string', '/8/7/40/'],
             ['modified', 1308153110],
             ['remote_id', '182be0c5cdcd5072bb1864cdee4d3d6e'],
-            ['main_language_id', 8],
-            ['language_mask', 8],
+            ['main_language_id', 2],
+            ['language_mask', 2],
             ['keyword', 'eztags'],
             ['locale', 'eng-GB'],
         ];
