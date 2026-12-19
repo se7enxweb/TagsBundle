@@ -137,7 +137,7 @@ final class DoctrineDatabase extends Gateway
                     'eztags.parent_id',
                     ':parent_id',
                 ),
-                $tagIdsQuery->expr()->eq('eztags.main_tag_id', 0),
+                $tagIdsQuery->expr()->eq('eztags.main_tag_id', '0'),
             ),
         )->setParameter('parent_id', $tagId, Types::INTEGER)
         ->orderBy('eztags.keyword', 'ASC')
@@ -178,7 +178,7 @@ final class DoctrineDatabase extends Gateway
                     'eztags.parent_id',
                     ':parent_id',
                 ),
-                $query->expr()->eq('eztags.main_tag_id', 0),
+                $query->expr()->eq('eztags.main_tag_id', '0'),
             ),
         )->setParameter('parent_id', $tagId, Types::INTEGER);
 
@@ -853,7 +853,7 @@ final class DoctrineDatabase extends Gateway
             'eztags',
             'eztags_keyword',
             'eztags_keyword',
-            $query->expr()->and(
+            (string) $query->expr()->and(
                 // eztags_keyword.locale is also part of the PK but can't be
                 // easily joined with something at this level
                 $query->expr()->eq(
@@ -879,9 +879,9 @@ final class DoctrineDatabase extends Gateway
                             $query->expr()->gt(
                                 $this->connection->getDatabasePlatform()->getBitAndComparisonExpression(
                                     'eztags.language_mask',
-                                    1,
+                                    '1',
                                 ),
-                                0,
+                                '0',
                             ),
                             $query->expr()->eq(
                                 'eztags.main_language_id',
@@ -938,7 +938,7 @@ final class DoctrineDatabase extends Gateway
             'eztags',
             'eztags_keyword',
             'eztags_keyword',
-            $query->expr()->and(
+            (string) $query->expr()->and(
                 // eztags_keyword.locale is also part of the PK but can't be
                 // easily joined with something at this level
                 $query->expr()->eq(
@@ -964,9 +964,9 @@ final class DoctrineDatabase extends Gateway
                             $query->expr()->gt(
                                 $this->connection->getDatabasePlatform()->getBitAndComparisonExpression(
                                     'eztags.language_mask',
-                                    1,
+                                    '1',
                                 ),
-                                0,
+                                '0',
                             ),
                             $query->expr()->eq(
                                 'eztags.main_language_id',
@@ -1037,9 +1037,9 @@ final class DoctrineDatabase extends Gateway
                             $query->expr()->gt(
                                 $this->connection->getDatabasePlatform()->getBitAndComparisonExpression(
                                     'eztags.language_mask',
-                                    1,
+                                    '1',
                                 ),
-                                0,
+                                '0',
                             ),
                             $query->expr()->eq(
                                 'eztags.main_language_id',
