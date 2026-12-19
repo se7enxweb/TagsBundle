@@ -19,8 +19,8 @@
     ],
     "require": {
         "php": "^7.4 || ^8.0",
-        "ibexa/core": "^4.4",
-        "ibexa/admin-ui": "^4.4",
+        "se7enxweb/exponential-platform-dxp-core": "^4.6.24",
+        "se7enxweb/admin-ui": "^4.6.26",
         "ibexa/rest": "^4.4",
         "ibexa/content-forms": "^4.4",
         "ibexa/solr": "^4.4",
