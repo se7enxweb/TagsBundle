@@ -15,6 +15,7 @@ final class NetgenTagsRuntime
     private TagsService $tagsService;
     private LanguageService $languageService;
     private ContentTypeService $contentTypeService;
+
     public function __construct(TagsService $tagsService, LanguageService $languageService, ContentTypeService $contentTypeService)
     {
         $this->tagsService = $tagsService;
@@ -24,6 +25,7 @@ final class NetgenTagsRuntime
 
     /**
      * Returns tag keyword for provided tag ID.
+     *
      * @param int|string $tagId
      */
     public function getTagKeyword($tagId): string
@@ -47,6 +49,7 @@ final class NetgenTagsRuntime
 
     /**
      * Returns content type name for provided content type ID or content type object.
+     *
      * @param \Ibexa\Contracts\Core\Repository\Values\ContentType\ContentType|int $contentType
      */
     public function getContentTypeName($contentType): string

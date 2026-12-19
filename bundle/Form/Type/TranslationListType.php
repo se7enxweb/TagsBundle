@@ -20,6 +20,7 @@ final class TranslationListType extends AbstractType
 {
     private LanguageService $languageService;
     private ConfigResolverInterface $configResolver;
+
     public function __construct(LanguageService $languageService, ConfigResolverInterface $configResolver)
     {
         $this->languageService = $languageService;

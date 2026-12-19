@@ -11,6 +11,7 @@ use Netgen\TagsBundle\View\TagView;
 final class TagViewTagger implements ResponseTagger
 {
     private Tagger $tagger;
+
     public function __construct(Tagger $tagger)
     {
         $this->tagger = $tagger;

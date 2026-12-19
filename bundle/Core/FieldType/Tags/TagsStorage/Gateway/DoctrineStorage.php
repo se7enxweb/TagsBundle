@@ -19,6 +19,7 @@ final class DoctrineStorage extends Gateway
 {
     private Connection $connection;
     private LanguageHandler $languageHandler;
+
     public function __construct(Connection $connection, LanguageHandler $languageHandler)
     {
         $this->connection = $connection;

@@ -17,6 +17,7 @@ final class TagsService implements TagsServiceInterface
 {
     private TagsServiceInterface $innerService;
     private LanguageResolver $languageResolver;
+
     public function __construct(TagsServiceInterface $innerService, LanguageResolver $languageResolver)
     {
         $this->innerService = $innerService;

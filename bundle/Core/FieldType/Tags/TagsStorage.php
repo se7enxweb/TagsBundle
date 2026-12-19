@@ -22,6 +22,7 @@ use function count;
 final class TagsStorage extends GatewayBasedStorage
 {
     private TagsService $tagsService;
+
     public function __construct(StorageGateway $gateway, TagsService $tagsService)
     {
         $this->tagsService = $tagsService;

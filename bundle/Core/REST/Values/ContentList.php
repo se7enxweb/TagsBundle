@@ -13,6 +13,7 @@ final class ContentList extends Value
      */
     public array $contents;
     public string $path;
+
     /**
      * @param \Ibexa\Rest\Server\Values\RestContent[] $contents
      */

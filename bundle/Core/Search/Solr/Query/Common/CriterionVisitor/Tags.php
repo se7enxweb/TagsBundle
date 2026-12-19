@@ -18,14 +18,17 @@ abstract class Tags extends Field
      * @var \Ibexa\Contracts\Core\Persistence\Content\Type\Handler
      */
     private Handler $contentTypeHandler;
+
     /**
      * @var string
      */
     private string $fieldTypeIdentifier;
+
     /**
      * @var string
      */
     private string $fieldName;
+
     /**
      * @param \Ibexa\Contracts\Core\Persistence\Content\Type\Handler $contentTypeHandler for tag-queries which aren't field-specific
      * @param string $fieldTypeIdentifier identifier of the field type that criterion can handle
@@ -36,7 +39,7 @@ abstract class Tags extends Field
         FieldValueMapper $fieldValueMapper,
         Handler $contentTypeHandler,
         string $fieldTypeIdentifier,
-        string $fieldName
+        string $fieldName,
     ) {
         $this->contentTypeHandler = $contentTypeHandler;
         $this->fieldTypeIdentifier = $fieldTypeIdentifier;

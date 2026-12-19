@@ -15,6 +15,7 @@ use Symfony\Component\Validator\Exception\UnexpectedTypeException;
 final class RemoteIdValidator extends ConstraintValidator
 {
     private TagsService $tagsService;
+
     public function __construct(TagsService $tagsService)
     {
         $this->tagsService = $tagsService;

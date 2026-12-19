@@ -18,6 +18,7 @@ class Mapper
 {
     private LanguageHandler $languageHandler;
     private LanguageMaskGenerator $languageMaskGenerator;
+
     public function __construct(LanguageHandler $languageHandler, LanguageMaskGenerator $languageMaskGenerator)
     {
         $this->languageHandler = $languageHandler;

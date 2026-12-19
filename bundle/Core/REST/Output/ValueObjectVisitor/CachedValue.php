@@ -17,6 +17,7 @@ final class CachedValue extends ValueObjectVisitor
     private RequestStack $requestStack;
     private ConfigResolverInterface $configResolver;
     private ResponseTagger $responseTagger;
+
     public function __construct(RequestStack $requestStack, ConfigResolverInterface $configResolver, ResponseTagger $responseTagger)
     {
         $this->requestStack = $requestStack;
@@ -59,7 +60,9 @@ final class CachedValue extends ValueObjectVisitor
 
     /**
      * Returns the parameter value from config resolver.
+     *
      * @param mixed $defaultValue
+     *
      * @return mixed
      */
     private function getParameter(string $parameterName, string $namespace, $defaultValue = null)

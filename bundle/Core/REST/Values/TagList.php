@@ -13,6 +13,7 @@ final class TagList extends Value
      */
     public array $tags;
     public string $path;
+
     /**
      * @param \Netgen\TagsBundle\Core\REST\Values\RestTag[] $tags
      */

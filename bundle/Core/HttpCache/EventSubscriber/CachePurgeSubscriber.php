@@ -24,6 +24,7 @@ final class CachePurgeSubscriber implements EventSubscriberInterface
 {
     private Tagger $tagger;
     private PurgeClientInterface $purgeClient;
+
     public function __construct(Tagger $tagger, PurgeClientInterface $purgeClient)
     {
         $this->tagger = $tagger;

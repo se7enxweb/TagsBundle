@@ -26,9 +26,9 @@ use function is_array;
 use function is_bool;
 use function mb_strtolower;
 use function mb_substr_count;
+use function mb_trim;
 use function str_replace;
 use function time;
-use function trim;
 
 use const PHP_INT_MAX;
 
@@ -37,6 +37,7 @@ final class DoctrineDatabase extends Gateway
     private Connection $connection;
     private LanguageHandler $languageHandler;
     private LanguageMaskGenerator $languageMaskGenerator;
+
     public function __construct(Connection $connection, LanguageHandler $languageHandler, LanguageMaskGenerator $languageMaskGenerator)
     {
         $this->connection = $connection;
@@ -1117,7 +1118,7 @@ final class DoctrineDatabase extends Gateway
      */
     private function getSynonymPathString(int $synonymId, string $mainTagPathString): string
     {
-        $pathStringElements = explode('/', trim($mainTagPathString, '/'));
+        $pathStringElements = explode('/', mb_trim($mainTagPathString, '/'));
         array_pop($pathStringElements);
 
         return (count($pathStringElements) > 0 ? '/' . implode('/', $pathStringElements) : '') . '/' . $synonymId . '/';

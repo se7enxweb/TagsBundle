@@ -17,6 +17,7 @@ use function in_array;
 final class TagsMapper
 {
     private LanguageHandler $languageHandler;
+
     public function __construct(LanguageHandler $languageHandler)
     {
         $this->languageHandler = $languageHandler;

@@ -24,6 +24,7 @@ final class FieldController extends Controller
 {
     private TagsService $tagsService;
     private ConfigResolverInterface $configResolver;
+
     public function __construct(TagsService $tagsService, ConfigResolverInterface $configResolver)
     {
         $this->tagsService = $tagsService;

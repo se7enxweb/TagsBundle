@@ -17,6 +17,7 @@ abstract class Tags implements CriterionVisitor
     private Handler $contentTypeHandler;
     private string $fieldTypeIdentifier;
     private string $fieldName;
+
     public function __construct(FieldNameResolver $fieldNameResolver, Handler $contentTypeHandler, string $fieldTypeIdentifier, string $fieldName)
     {
         $this->fieldNameResolver = $fieldNameResolver;

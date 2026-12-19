@@ -12,6 +12,7 @@ final class UpdateTagEvent extends AfterEvent
 {
     private TagUpdateStruct $tagUpdateStruct;
     private Tag $tag;
+
     public function __construct(TagUpdateStruct $tagUpdateStruct, Tag $tag)
     {
         $this->tagUpdateStruct = $tagUpdateStruct;

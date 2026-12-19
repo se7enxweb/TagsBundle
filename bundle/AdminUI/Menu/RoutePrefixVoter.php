@@ -12,12 +12,14 @@ use Symfony\Component\HttpFoundation\RequestStack;
 
 use function is_array;
 use function is_string;
-use function str_starts_with;
+use function mb_strlen;
+use function strncmp;
 
 final class RoutePrefixVoter implements VoterInterface
 {
     private RequestStack $requestStack;
     private string $routePrefix;
+
     public function __construct(RequestStack $requestStack, string $routePrefix)
     {
         $this->requestStack = $requestStack;
@@ -32,7 +34,7 @@ final class RoutePrefixVoter implements VoterInterface
         }
 
         $currentRoute = $request->attributes->get('_route') ?? '';
-        if (strncmp($currentRoute, $this->routePrefix, strlen($this->routePrefix)) !== 0) {
+        if (strncmp($currentRoute, $this->routePrefix, mb_strlen($this->routePrefix)) !== 0) {
             return null;
         }
 
@@ -61,7 +63,7 @@ final class RoutePrefixVoter implements VoterInterface
             return false;
         }
 
-        if (strncmp($testedRoute['route'], $this->routePrefix, strlen($this->routePrefix)) !== 0) {
+        if (strncmp($testedRoute['route'], $this->routePrefix, mb_strlen($this->routePrefix)) !== 0) {
             return false;
         }
 

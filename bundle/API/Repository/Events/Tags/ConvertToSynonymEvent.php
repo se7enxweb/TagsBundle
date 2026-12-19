@@ -11,6 +11,7 @@ final class ConvertToSynonymEvent extends AfterEvent
 {
     private Tag $synonym;
     private Tag $mainTag;
+
     public function __construct(Tag $synonym, Tag $mainTag)
     {
         $this->synonym = $synonym;

@@ -18,6 +18,7 @@ final class TagsService implements TagsServiceInterface
 {
     private TagsServiceInterface $service;
     private EventDispatcherInterface $eventDispatcher;
+
     public function __construct(TagsServiceInterface $service, EventDispatcherInterface $eventDispatcher)
     {
         $this->service = $service;

@@ -30,14 +30,16 @@ use Netgen\TagsBundle\SPI\Persistence\Tags\Tag as SPITag;
 use Netgen\TagsBundle\SPI\Persistence\Tags\TagInfo;
 use Netgen\TagsBundle\SPI\Persistence\Tags\UpdateStruct;
 
+use function array_merge;
 use function array_values;
 use function count;
 use function explode;
 use function is_string;
 use function max;
+use function mb_strlen;
+use function mb_trim;
 use function md5;
-use function str_starts_with;
-use function trim;
+use function strncmp;
 use function uniqid;
 
 /**
@@ -48,6 +50,7 @@ class TagsService implements TagsServiceInterface
     private Repository $repository;
     private TagsHandler $tagsHandler;
     private TagsMapper $mapper;
+
     /**
      * Counter for the current sudo nesting level.
      */
@@ -113,7 +116,7 @@ class TagsService implements TagsServiceInterface
             throw new UnauthorizedException('tags', 'read');
         }
 
-        $keywordArray = explode('/', trim($url, '/'));
+        $keywordArray = explode('/', mb_trim($url, '/'));
         if ($keywordArray[0] === '') {
             throw new InvalidArgumentValue('url', $url);
         }
@@ -460,7 +463,7 @@ class TagsService implements TagsServiceInterface
 
         $updateStruct = new UpdateStruct();
         $updateStruct->keywords = $newKeywords;
-        $updateStruct->remoteId = trim($tagUpdateStruct->remoteId ?? $spiTag->remoteId);
+        $updateStruct->remoteId = mb_trim($tagUpdateStruct->remoteId ?? $spiTag->remoteId);
         $updateStruct->mainLanguageCode = $mainLanguageCode;
         $updateStruct->alwaysAvailable = $tagUpdateStruct->alwaysAvailable ?? $spiTag->alwaysAvailable;
 
@@ -558,7 +561,7 @@ class TagsService implements TagsServiceInterface
             throw new InvalidArgumentException('mainTag', 'Destination tag is a synonym');
         }
 
-        if (strncmp($spiMainTagInfo->pathString, $spiTagInfo->pathString, strlen($spiTagInfo->pathString)) === 0) {
+        if (strncmp($spiMainTagInfo->pathString, $spiTagInfo->pathString, mb_strlen($spiTagInfo->pathString)) === 0) {
             throw new InvalidArgumentException('mainTag', 'Destination tag is a sub tag of the given tag');
         }
 
@@ -597,7 +600,7 @@ class TagsService implements TagsServiceInterface
             throw new InvalidArgumentException('targetTag', 'Target tag is a synonym');
         }
 
-        if (strncmp($spiTargetTagInfo->pathString, $spiTagInfo->pathString, strlen($spiTagInfo->pathString)) === 0) {
+        if (strncmp($spiTargetTagInfo->pathString, $spiTagInfo->pathString, mb_strlen($spiTagInfo->pathString)) === 0) {
             throw new InvalidArgumentException('targetParentTag', 'Target tag is a sub tag of the given tag');
         }
 
@@ -645,7 +648,7 @@ class TagsService implements TagsServiceInterface
                 throw new InvalidArgumentException('targetParentTag', 'Target parent tag is a synonym');
             }
 
-            if (strncmp($spiParentTagInfo->pathString, $spiTagInfo->pathString, strlen($spiTagInfo->pathString)) === 0) {
+            if (strncmp($spiParentTagInfo->pathString, $spiTagInfo->pathString, mb_strlen($spiTagInfo->pathString)) === 0) {
                 throw new InvalidArgumentException('targetParentTag', 'Target parent tag is a sub tag of the given tag');
             }
         }
@@ -695,7 +698,7 @@ class TagsService implements TagsServiceInterface
                 throw new InvalidArgumentException('targetParentTag', 'Target parent tag is a synonym');
             }
 
-            if (strncmp($spiParentTagInfo->pathString, $spiTagInfo->pathString, strlen($spiTagInfo->pathString)) === 0) {
+            if (strncmp($spiParentTagInfo->pathString, $spiTagInfo->pathString, mb_strlen($spiTagInfo->pathString)) === 0) {
                 throw new InvalidArgumentException('targetParentTag', 'Target parent tag is a sub tag of the given tag');
             }
         }

@@ -20,6 +20,7 @@ final class TagCreate extends BaseParser
 {
     private TagsService $tagsService;
     private ParserTools $parserTools;
+
     public function __construct(TagsService $tagsService, ParserTools $parserTools)
     {
         $this->tagsService = $tagsService;

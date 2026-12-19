@@ -22,6 +22,7 @@ use function array_values;
 final class FormMapper implements FieldDefinitionFormMapperInterface, FieldValueFormMapperInterface
 {
     private ConfigResolverInterface $configResolver;
+
     public function __construct(ConfigResolverInterface $configResolver)
     {
         $this->configResolver = $configResolver;

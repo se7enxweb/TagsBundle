@@ -23,6 +23,7 @@ final class FieldValueTransformer implements DataTransformerInterface
 {
     private FieldType $fieldType;
     private Field $field;
+
     public function __construct(FieldType $fieldType, Field $field)
     {
         $this->fieldType = $fieldType;

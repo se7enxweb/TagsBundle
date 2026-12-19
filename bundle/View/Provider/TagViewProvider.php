@@ -15,6 +15,7 @@ use Symfony\Component\HttpKernel\Controller\ControllerReference;
 final class TagViewProvider implements ViewProvider, SiteAccessAware
 {
     private MatcherFactoryInterface $matcherFactory;
+
     public function __construct(MatcherFactoryInterface $matcherFactory)
     {
         $this->matcherFactory = $matcherFactory;

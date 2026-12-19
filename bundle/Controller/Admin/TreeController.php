@@ -24,6 +24,7 @@ final class TreeController extends Controller
     private TranslatorInterface $translator;
     private RouterInterface $router;
     private ConfigResolverInterface $configResolver;
+
     /**
      * @var array<string, string>
      */
@@ -38,7 +39,7 @@ final class TreeController extends Controller
         TagsService $tagsService,
         TranslatorInterface $translator,
         RouterInterface $router,
-        ConfigResolverInterface $configResolver
+        ConfigResolverInterface $configResolver,
     ) {
         $this->tagsService = $tagsService;
         $this->translator = $translator;
@@ -70,6 +71,7 @@ final class TreeController extends Controller
      * Returns JSON string containing all children tags for given tag.
      * It is called in AJAX request from jsTree Javascript plugin to render tree with tags.
      * It supports lazy loading; when a tag is clicked in a tree, it calls this method to fetch it's children.
+     *
      * @param mixed $isRoot
      */
     public function getChildrenAction(?Tag $tag = null, $isRoot = false): JsonResponse

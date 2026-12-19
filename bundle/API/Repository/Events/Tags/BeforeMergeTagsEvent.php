@@ -11,6 +11,7 @@ final class BeforeMergeTagsEvent extends BeforeEvent
 {
     private Tag $tag;
     private Tag $targetTag;
+
     public function __construct(Tag $tag, Tag $targetTag)
     {
         $this->tag = $tag;

@@ -25,6 +25,7 @@ class Handler implements BaseTagsHandler
 {
     private Gateway $gateway;
     private Mapper $mapper;
+
     public function __construct(Gateway $gateway, Mapper $mapper)
     {
         $this->gateway = $gateway;

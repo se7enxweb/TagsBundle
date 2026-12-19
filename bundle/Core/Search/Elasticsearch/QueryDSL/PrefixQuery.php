@@ -10,6 +10,7 @@ final class PrefixQuery implements Query
 {
     private ?string $field = null;
     private ?string $value = null;
+
     public function __construct(?string $field = null, ?string $value = null)
     {
         $this->field = $field;

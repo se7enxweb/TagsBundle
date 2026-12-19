@@ -11,10 +11,10 @@ use function array_map;
 
 final class Tagger
 {
-    private TagHandler $handler;
     public const TAG_PREFIX = 'ngt';
     public const MAIN_TAG_PREFIX = 'ngtm';
     public const PATH_TAG_PREFIX = 'ngtp';
+    private TagHandler $handler;
 
     public function __construct(TagHandler $handler)
     {

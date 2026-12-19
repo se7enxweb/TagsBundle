@@ -14,6 +14,7 @@ use Symfony\Component\Validator\Exception\UnexpectedTypeException;
 final class LanguageValidator extends ConstraintValidator
 {
     private LanguageService $languageService;
+
     public function __construct(LanguageService $languageService)
     {
         $this->languageService = $languageService;
