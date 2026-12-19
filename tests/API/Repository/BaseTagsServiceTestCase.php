@@ -31,7 +31,7 @@ use function trim;
 
 use const PHP_INT_MAX;
 
-abstract class BaseTagsServiceTest extends BaseTestCase
+abstract class BaseTagsServiceTestCase extends BaseTestCase
 {
     protected Repository $repository;
 
@@ -786,7 +786,7 @@ abstract class BaseTagsServiceTest extends BaseTestCase
                 'remoteId' => 'New remote ID',
                 'mainLanguageCode' => 'eng-US',
                 'alwaysAvailable' => true,
-                'languageCodes' => ['eng-US', 'eng-GB'],
+                'languageCodes' => ['eng-GB', 'eng-US'],
                 'prioritizedLanguageCode' => null,
             ],
             $updatedTag,
