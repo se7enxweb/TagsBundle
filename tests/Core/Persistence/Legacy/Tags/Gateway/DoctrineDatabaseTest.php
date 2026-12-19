@@ -581,7 +581,7 @@ final class DoctrineDatabaseTest extends TestCase
         $query = $this->connection->createQueryBuilder();
         self::assertQueryResult(
             [
-                [97, 40, 0, 'New tag', 4, '/8/7/40/97/', 'newRemoteId', 8, 8],
+                [97, 40, 0, 'New tag', 4, '/8/7/40/97/', 'newRemoteId', 2, 2],
             ],
             // 97 is the next inserted ID
             $query
@@ -612,7 +612,7 @@ final class DoctrineDatabaseTest extends TestCase
         $query = $this->connection->createQueryBuilder();
         self::assertQueryResult(
             [
-                [97, 0, 0, 'New tag', 1, '/97/', 'newRemoteId', 8, 8],
+                [97, 0, 0, 'New tag', 1, '/97/', 'newRemoteId', 2, 2],
             ],
             // 97 is the next inserted ID
             $query
@@ -643,7 +643,7 @@ final class DoctrineDatabaseTest extends TestCase
         $query = $this->connection->createQueryBuilder();
         self::assertQueryResult(
             [
-                [40, 7, 0, 'Updated tag', 3, '/8/7/40/', 'updatedRemoteId', 2, 11],
+                [40, 7, 0, 'Updated tag', 3, '/8/7/40/', 'updatedRemoteId', 8, 11],
             ],
             $query
                 ->select('id, parent_id, main_tag_id, keyword, depth, path_string, remote_id, main_language_id, language_mask')
@@ -679,7 +679,7 @@ final class DoctrineDatabaseTest extends TestCase
         $query = $this->connection->createQueryBuilder();
         self::assertQueryResult(
             [
-                [97, 7, 40, 'New synonym', 3, '/8/7/97/', 'newRemoteId', 8, 9],
+                [97, 7, 40, 'New synonym', 3, '/8/7/97/', 'newRemoteId', 2, 3],
             ],
             // 97 is the next inserted ID
             $query

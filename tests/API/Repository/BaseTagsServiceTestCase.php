@@ -31,7 +31,7 @@ use function trim;
 
 use const PHP_INT_MAX;
 
-abstract class BaseTagsServiceTest extends BaseTestCase
+abstract class BaseTagsServiceTestCase extends BaseTestCase
 {
     protected Repository $repository;
 
