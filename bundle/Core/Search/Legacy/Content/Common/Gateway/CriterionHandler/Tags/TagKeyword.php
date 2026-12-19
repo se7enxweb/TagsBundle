@@ -69,7 +69,7 @@ final class TagKeyword extends Tags
                             't3.main_language_id',
                             $this->connection->getDatabasePlatform()->getBitAndComparisonExpression(
                                 't4.language_id',
-                                -2, // -2 == PHP_INT_MAX << 1
+                                '-2', // -2 == PHP_INT_MAX << 1
                             ),
                         ),
                     ),

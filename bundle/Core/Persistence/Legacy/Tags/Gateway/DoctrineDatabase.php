@@ -887,7 +887,7 @@ final class DoctrineDatabase extends Gateway
                                 'eztags.main_language_id',
                                 $this->connection->getDatabasePlatform()->getBitAndComparisonExpression(
                                     'eztags_keyword.language_id',
-                                    -2, // -2 == PHP_INT_MAX << 1
+                                    '-2', // -2 == PHP_INT_MAX << 1
                                 ),
                             ),
                         ),
@@ -972,7 +972,7 @@ final class DoctrineDatabase extends Gateway
                                 'eztags.main_language_id',
                                 $this->connection->getDatabasePlatform()->getBitAndComparisonExpression(
                                     'eztags_keyword.language_id',
-                                    -2, // -2 == PHP_INT_MAX << 1
+                                    '-2', // -2 == PHP_INT_MAX << 1
                                 ),
                             ),
                         ),
@@ -1045,7 +1045,7 @@ final class DoctrineDatabase extends Gateway
                                 'eztags.main_language_id',
                                 $this->connection->getDatabasePlatform()->getBitAndComparisonExpression(
                                     'eztags_keyword.language_id',
-                                    -2, // -2 == PHP_INT_MAX << 1
+                                    '-2', // -2 == PHP_INT_MAX << 1
                                 ),
                             ),
                         ),
