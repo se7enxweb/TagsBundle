@@ -1,59 +1,37 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Form\DataMapper;
 
 use Netgen\TagsBundle\API\Repository\Values\Tags\TagUpdateStruct;
 use Symfony\Component\Form\DataMapperInterface;
+use Traversable;
 
-class TagUpdateStructDataMapper implements DataMapperInterface
+use function iterator_to_array;
+
+final class TagUpdateStructDataMapper implements DataMapperInterface
 {
-    /**
-     * @var string
-     */
-    protected $languageCode;
+    public function __construct(
+        private string $languageCode,
+    ) {}
 
-    /**
-     * TagStructDataMapper constructor.
-     *
-     * @param string $languageCode
-     */
-    public function __construct($languageCode)
+    public function mapDataToForms(mixed $viewData, Traversable $forms): void
     {
-        $this->languageCode = $languageCode;
-    }
-
-    /**
-     * Maps properties of some data to a list of forms.
-     *
-     * @param mixed $data Structured data
-     * @param \Symfony\Component\Form\FormInterface[] $forms A list of {@see FormInterface} instances
-     *
-     * @throws \Symfony\Component\Form\Exception\UnexpectedTypeException if the type of the data parameter is not supported
-     */
-    public function mapDataToForms($data, $forms)
-    {
-        if (!$data instanceof TagUpdateStruct) {
+        if (!$viewData instanceof TagUpdateStruct) {
             return;
         }
 
         $forms = iterator_to_array($forms);
 
-        $forms['keyword']->setData($data->getKeyword($this->languageCode));
-        $forms['alwaysAvailable']->setData($data->alwaysAvailable);
-        $forms['remoteId']->setData($data->remoteId);
+        $forms['keyword']->setData($viewData->getKeyword($this->languageCode));
+        $forms['alwaysAvailable']->setData($viewData->alwaysAvailable);
+        $forms['remoteId']->setData($viewData->remoteId);
     }
 
-    /**
-     * Maps the data of a list of forms into the properties of some data.
-     *
-     * @param \Symfony\Component\Form\FormInterface[] $forms A list of {@see FormInterface} instances
-     * @param mixed $data Structured data
-     *
-     * @throws \Symfony\Component\Form\Exception\UnexpectedTypeException if the type of the data parameter is not supported
-     */
-    public function mapFormsToData($forms, &$data)
+    public function mapFormsToData(Traversable $forms, mixed &$viewData): void
     {
-        if (!$data instanceof TagUpdateStruct) {
+        if (!$viewData instanceof TagUpdateStruct) {
             return;
         }
 
@@ -61,11 +39,11 @@ class TagUpdateStructDataMapper implements DataMapperInterface
 
         $keyword = $forms['keyword']->getData();
 
-        $keyword !== null ?
-            $data->setKeyword($keyword, $this->languageCode) :
-            $data->removeKeyword($this->languageCode);
+        $keyword !== null
+            ? $viewData->setKeyword($keyword, $this->languageCode)
+            : $viewData->removeKeyword($this->languageCode);
 
-        $data->alwaysAvailable = $forms['alwaysAvailable']->getData();
-        $data->remoteId = $forms['remoteId']->getData();
+        $viewData->alwaysAvailable = $forms['alwaysAvailable']->getData();
+        $viewData->remoteId = $forms['remoteId']->getData();
     }
 }

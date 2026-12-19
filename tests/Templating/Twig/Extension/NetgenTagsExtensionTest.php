@@ -1,33 +1,24 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Tests\Templating\Twig\Extension;
 
 use Netgen\TagsBundle\Templating\Twig\Extension\NetgenTagsExtension;
 use PHPUnit\Framework\TestCase;
-use Twig\Extension\AbstractExtension;
 use Twig\TwigFunction;
 
-class NetgenTagsExtensionTest extends TestCase
+final class NetgenTagsExtensionTest extends TestCase
 {
-    /**
-     * @var \Netgen\TagsBundle\Templating\Twig\Extension\NetgenTagsExtension
-     */
-    protected $extension;
+    private NetgenTagsExtension $extension;
 
-    public function setUp()
+    protected function setUp(): void
     {
         $this->extension = new NetgenTagsExtension();
     }
 
-    public function testInstanceOfTwigExtension()
+    public function testGetFunctions(): void
     {
-        self::assertInstanceOf(AbstractExtension::class, $this->extension);
-    }
-
-    public function testGetFunctions()
-    {
-        foreach ($this->extension->getFunctions() as $function) {
-            self::assertInstanceOf(TwigFunction::class, $function);
-        }
+        self::assertContainsOnlyInstancesOf(TwigFunction::class, $this->extension->getFunctions());
     }
 }

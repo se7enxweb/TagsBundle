@@ -1,38 +1,23 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Validator\Constraints;
 
 use Symfony\Component\Validator\Constraint;
 
-class Tag extends Constraint
+final class Tag extends Constraint
 {
-    /**
-     * @var string
-     */
-    public $message = 'eztags.tag.no_tag';
+    public string $message = 'netgen_tags.tag.no_tag';
 
-    /**
-     * @var string
-     */
-    public $synonymMessage = 'eztags.tag.synonym';
+    public string $synonymMessage = 'netgen_tags.tag.synonym';
 
-    /**
-     * @var string
-     */
-    public $invalidMessage = 'eztags.tag.invalid_tag';
+    public string $invalidMessage = 'netgen_tags.tag.invalid_tag';
 
-    /**
-     * @var bool
-     */
-    public $allowRootTag = true;
+    public bool $allowRootTag = true;
 
-    /**
-     * Returns the name of the class that validates this constraint.
-     *
-     * @return string
-     */
-    public function validatedBy()
+    public function validatedBy(): string
     {
-        return 'eztags_tag';
+        return 'netgen_tags_tag';
     }
 }

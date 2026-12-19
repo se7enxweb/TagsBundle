@@ -1,45 +1,40 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\View;
 
-use eZ\Publish\Core\MVC\Symfony\View\BaseView;
-use eZ\Publish\Core\MVC\Symfony\View\View;
+use Ibexa\Core\MVC\Symfony\View\BaseView;
 use Netgen\TagsBundle\API\Repository\Values\Tags\Tag;
 
-class TagView extends BaseView implements View, TagValueView, CachableView
+final class TagView extends BaseView implements TagValueView, CacheableView
 {
-    /**
-     * @var \Netgen\TagsBundle\API\Repository\Values\Tags\Tag
-     */
-    protected $tag;
+    private Tag $tag;
 
-    /**
-     * Sets the tag.
-     *
-     * @param \Netgen\TagsBundle\API\Repository\Values\Tags\Tag $tag
-     */
-    public function setTag(Tag $tag)
+    private bool $isCacheEnabled = true;
+
+    public function setTag(Tag $tag): void
     {
         $this->tag = $tag;
     }
 
-    /**
-     * Returns the tag.
-     *
-     * @return \Netgen\TagsBundle\API\Repository\Values\Tags\Tag
-     */
-    public function getTag()
+    public function getTag(): Tag
     {
         return $this->tag;
     }
 
-    /**
-     * Returns internal parameters that will be added to the ones returned by getParameter().
-     *
-     * @return array
-     */
-    protected function getInternalParameters()
+    public function setCacheEnabled($cacheEnabled): void
     {
-        return ['tag' => $this->tag];
+        $this->isCacheEnabled = (bool) $cacheEnabled;
+    }
+
+    public function isCacheEnabled(): bool
+    {
+        return $this->isCacheEnabled;
+    }
+
+    protected function getInternalParameters(): array
+    {
+        return ['tag' => $this->tag ?? null];
     }
 }

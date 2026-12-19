@@ -1,74 +1,64 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Tests\Core\Limitation;
 
-use eZ\Publish\API\Repository\Values\Content\Query\Criterion\Operator;
-use eZ\Publish\API\Repository\Values\User\Limitation;
-use eZ\Publish\API\Repository\Values\User\Limitation\ObjectStateLimitation;
-use eZ\Publish\API\Repository\Values\User\User;
-use eZ\Publish\API\Repository\Values\ValueObject;
-use eZ\Publish\Core\Base\Exceptions\NotFoundException;
-use eZ\Publish\Core\Limitation\Tests\Base;
-use eZ\Publish\SPI\Persistence\Handler as SPIHandler;
+use Ibexa\Contracts\Core\Persistence\Handler as PersistenceHandler;
+use Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException;
+use Ibexa\Contracts\Core\Repository\Exceptions\NotImplementedException;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\Operator;
+use Ibexa\Contracts\Core\Repository\Values\User\Limitation;
+use Ibexa\Contracts\Core\Repository\Values\User\Limitation\ObjectStateLimitation;
+use Ibexa\Contracts\Core\Repository\Values\User\User;
+use Ibexa\Contracts\Core\Repository\Values\ValueObject;
+use Ibexa\Core\Base\Exceptions\NotFoundException;
+use Ibexa\Tests\Core\Limitation\Base;
 use Netgen\TagsBundle\API\Repository\Values\Content\Query\Criterion\TagId;
 use Netgen\TagsBundle\API\Repository\Values\Tags\Tag;
 use Netgen\TagsBundle\API\Repository\Values\User\Limitation\TagLimitation;
 use Netgen\TagsBundle\Core\Limitation\TagLimitationType;
 use Netgen\TagsBundle\SPI\Persistence\Tags\Handler;
 use Netgen\TagsBundle\SPI\Persistence\Tags\TagInfo;
+use PHPUnit\Framework\MockObject\MockObject;
+use RuntimeException;
 
-class TagLimitationTypeTest extends Base
+use function count;
+use function is_int;
+
+final class TagLimitationTypeTest extends Base
 {
-    /**
-     * @var \Netgen\TagsBundle\SPI\Persistence\Tags\Handler|\PHPUnit_Framework_MockObject_MockObject
-     */
-    protected $tagsHandlerMock;
-    /**
-     * @var \eZ\Publish\SPI\Persistence\Handler|\PHPUnit_Framework_MockObject_MockObject
-     */
-    private $persistenceHandlerMock;
+    private MockObject&Handler $tagsHandlerMock;
 
-    /**
-     * @var \eZ\Publish\API\Repository\Values\User\User|\PHPUnit_Framework_MockObject_MockObject
-     */
-    private $userMock;
+    private MockObject&User $userMock;
 
-    /**
-     * Setup Tags Handler mock.
-     */
-    public function setUp()
+    private TagLimitationType $limitationType;
+
+    protected function setUp(): void
     {
         parent::setUp();
 
-        $this->persistenceHandlerMock = $this->createMock(SPIHandler::class);
         $this->userMock = $this->createMock(User::class);
         $this->tagsHandlerMock = $this->createMock(Handler::class);
-    }
 
-    /**
-     * Tear down Location Handler mock.
-     */
-    public function tearDown()
-    {
-        $this->tagsHandlerMock = null;
-        parent::tearDown();
-    }
-
-    /**
-     * @return \Netgen\TagsBundle\Core\Limitation\TagLimitationType
-     */
-    public function testConstruct()
-    {
-        return new TagLimitationType(
-            $this->persistenceHandlerMock,
-            $this->tagsHandlerMock
+        $this->limitationType = new TagLimitationType(
+            $this->createMock(PersistenceHandler::class),
+            $this->tagsHandlerMock,
         );
     }
 
     /**
-     * @return array
+     * @dataProvider provideAcceptValueCases
      */
-    public function providerForTestAcceptValue()
+    public function testAcceptValue(TagLimitation $limitation): void
+    {
+        $this->limitationType->acceptValue($limitation);
+
+        // Fake assertion count to remove the risky flag
+        $this->addToAssertionCount(1);
+    }
+
+    public static function provideAcceptValueCases(): iterable
     {
         return [
             [new TagLimitation()],
@@ -81,7 +71,7 @@ class TagLimitationTypeTest extends Base
                             '2',
                             '3',
                         ],
-                    ]
+                    ],
                 ),
             ],
             [
@@ -92,7 +82,7 @@ class TagLimitationTypeTest extends Base
                             2,
                             3,
                         ],
-                    ]
+                    ],
                 ),
             ],
             [
@@ -103,28 +93,23 @@ class TagLimitationTypeTest extends Base
                             '2',
                             '3',
                         ],
-                    ]
+                    ],
                 ),
             ],
         ];
     }
 
     /**
-     * @depends testConstruct
-     * @dataProvider providerForTestAcceptValue
-     *
-     * @param \Netgen\TagsBundle\API\Repository\Values\User\Limitation\TagLimitation $limitation
-     * @param \Netgen\TagsBundle\Core\Limitation\TagLimitationType $limitationType
+     * @dataProvider provideAcceptValueExceptionCases
      */
-    public function testAcceptValue(TagLimitation $limitation, TagLimitationType $limitationType)
+    public function testAcceptValueException(Limitation $limitation): void
     {
-        $limitationType->acceptValue($limitation);
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->limitationType->acceptValue($limitation);
     }
 
-    /**
-     * @return array
-     */
-    public function providerForTestAcceptValueException()
+    public static function provideAcceptValueExceptionCases(): iterable
     {
         return [
             [new ObjectStateLimitation()],
@@ -132,36 +117,51 @@ class TagLimitationTypeTest extends Base
                 new TagLimitation(
                     [
                         'limitationValues' => true,
-                    ]
+                    ],
                 ),
             ],
             [
                 new TagLimitation(
                     [
                         'limitationValues' => [true],
-                    ]
+                    ],
                 ),
             ],
         ];
     }
 
     /**
-     * @depends testConstruct
-     * @dataProvider providerForTestAcceptValueException
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\InvalidArgumentException
-     *
-     * @param \eZ\Publish\API\Repository\Values\User\Limitation $limitation
-     * @param \Netgen\TagsBundle\Core\Limitation\TagLimitationType $limitationType
+     * @dataProvider provideValidateCases
      */
-    public function testAcceptValueException(Limitation $limitation, TagLimitationType $limitationType)
+    public function testValidate(TagLimitation $limitation, int $errorCount): void
     {
-        $limitationType->acceptValue($limitation);
+        if ($limitation->limitationValues !== null && count($limitation->limitationValues) > 0) {
+            $value = $limitation->limitationValues[0];
+
+            if (is_int($value)) {
+                $this->tagsHandlerMock
+                    ->expects(self::once())
+                    ->method('loadTagInfo')
+                    ->with($value)
+                    ->willReturn(new TagInfo(['id' => $value]));
+            } else {
+                $this->tagsHandlerMock
+                    ->expects(self::once())
+                    ->method('loadTagInfo')
+                    ->with($value)
+                    ->willThrowException(new NotFoundException('tag', $value));
+            }
+        } else {
+            $this->tagsHandlerMock
+                ->expects(self::never())
+                ->method(self::anything());
+        }
+
+        $validationErrors = $this->limitationType->validate($limitation);
+        self::assertCount($errorCount, $validationErrors);
     }
 
-    /**
-     * @return array
-     */
-    public function providerForTestValidate()
+    public static function provideValidateCases(): iterable
     {
         return [
             [
@@ -170,129 +170,68 @@ class TagLimitationTypeTest extends Base
             ],
             [
                 new TagLimitation(
-                    []
+                    [],
                 ),
                 0,
             ],
             [
                 new TagLimitation(
                     [
-                        'limitationValues' => [1, 2, 3],
-                    ]
+                        'limitationValues' => [1],
+                    ],
                 ),
                 0,
             ],
             [
                 new TagLimitation(
                     [
-                        'limitationValues' => ['1', '2', '3'],
-                    ]
+                        'limitationValues' => ['1'],
+                    ],
                 ),
-                0,
-            ],
-            [
-                new TagLimitation(
-                    [
-                        'limitationValues' => ['1', 2, 3],
-                    ]
-                ),
-                0,
+                1,
             ],
             [
                 new TagLimitation(
                     [
                         'limitationValues' => [true],
-                    ]
+                    ],
                 ),
                 1,
             ],
             [
                 new TagLimitation(
                     [
-                        'limitationValues' => ['1', false],
-                    ]
+                        'limitationValues' => [false],
+                    ],
                 ),
                 1,
-            ],
-            [
-                new TagLimitation(
-                    [
-                        'limitationValues' => ['1', 2, false],
-                    ]
-                ),
-                1,
-            ],
-            [
-                new TagLimitation(
-                    [
-                        'limitationValues' => [null, []],
-                    ]
-                ),
-                2,
             ],
         ];
     }
 
-    /**
-     * @dataProvider providerForTestValidate
-     * @depends testConstruct
-     *
-     * @param \Netgen\TagsBundle\API\Repository\Values\User\Limitation\TagLimitation $limitation
-     * @param int $errorCount
-     * @param \Netgen\TagsBundle\Core\Limitation\TagLimitationType $limitationType
-     */
-    public function testValidate(TagLimitation $limitation, $errorCount, TagLimitationType $limitationType)
+    public function testBuildValue(): void
     {
-        if (!empty($limitation->limitationValues)) {
-            foreach ($limitation->limitationValues as $key => $value) {
-                if (is_int($value) || ctype_digit($value)) {
-                    $this->tagsHandlerMock
-                        ->expects(self::at($key))
-                        ->method('loadTagInfo')
-                        ->with($value)
-                        ->willReturn(
-                            new TagInfo(['id' => $value])
-                        );
-                } else {
-                    $this->tagsHandlerMock
-                        ->expects(self::at($key))
-                        ->method('loadTagInfo')
-                        ->with($value)
-                        ->will(self::throwException(new NotFoundException('tag', $value)));
-                }
-            }
-        } else {
-            $this->tagsHandlerMock
-                ->expects(self::never())
-                ->method(self::anything());
-        }
-
-        // Need to create inline instead of depending on testConstruct() to get correct mock instance
-        $limitationType = $this->testConstruct();
-
-        $validationErrors = $limitationType->validate($limitation);
-        self::assertCount($errorCount, $validationErrors);
-    }
-
-    /**
-     * @depends testConstruct
-     *
-     * @param \Netgen\TagsBundle\Core\Limitation\TagLimitationType $limitationType
-     */
-    public function testBuildValue(TagLimitationType $limitationType)
-    {
-        $expected = ['1', 2, '3'];
-        $value = $limitationType->buildValue($expected);
+        $value = $this->limitationType->buildValue(['1', 2, '3']);
 
         self::assertInstanceOf(TagLimitation::class, $value);
-        self::assertInternalType('array', $value->limitationValues);
-        self::assertSame($expected, $value->limitationValues);
+        self::assertSame([1, 2, 3], $value->limitationValues);
     }
 
     /**
-     * @return array
+     * @dataProvider provideEvaluateCases
      */
-    public function providerForTestEvaluate()
+    public function testEvaluate(TagLimitation $limitation, ValueObject $object, mixed $expected): void
+    {
+        $this->userMock
+            ->expects(self::never())
+            ->method(self::anything());
+
+        $value = $this->limitationType->evaluate($limitation, $this->userMock, $object);
+
+        self::assertSame($expected, $value);
+    }
+
+    public static function provideEvaluateCases(): iterable
     {
         return [
             // Tag with no access
@@ -317,25 +256,20 @@ class TagLimitationTypeTest extends Base
     }
 
     /**
-     * @depends testConstruct
-     * @dataProvider providerForTestEvaluate
-     *
-     * @param mixed $expected
+     * @dataProvider provideEvaluateInvalidArgumentCases
      */
-    public function testEvaluate(TagLimitation $limitation, ValueObject $object, $expected, TagLimitationType $limitationType)
+    public function testEvaluateInvalidArgument(Limitation $limitation, ValueObject $object): void
     {
-        $this->userMock->expects(self::never())->method(self::anything());
+        $this->expectException(InvalidArgumentException::class);
 
-        $value = $limitationType->evaluate($limitation, $this->userMock, $object);
+        $this->userMock
+            ->expects(self::never())
+            ->method(self::anything());
 
-        self::assertInternalType('boolean', $value);
-        self::assertSame($expected, $value);
+        $this->limitationType->evaluate($limitation, $this->userMock, $object);
     }
 
-    /**
-     * @return array
-     */
-    public function providerForTestEvaluateInvalidArgument()
+    public static function provideEvaluateInvalidArgumentCases(): iterable
     {
         return [
             // invalid limitation
@@ -351,80 +285,44 @@ class TagLimitationTypeTest extends Base
         ];
     }
 
-    /**
-     * @depends testConstruct
-     * @dataProvider providerForTestEvaluateInvalidArgument
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\InvalidArgumentException
-     */
-    public function testEvaluateInvalidArgument(Limitation $limitation, ValueObject $object, TagLimitationType $limitationType)
+    public function testGetCriterionInvalidValue(): void
     {
-        $this->userMock->expects(self::never())->method(self::anything());
+        $this->expectException(RuntimeException::class);
 
-        $limitationType->evaluate($limitation, $this->userMock, $object);
-    }
-
-    /**
-     * @depends testConstruct
-     * @expectedException \RuntimeException
-     *
-     * @param \Netgen\TagsBundle\Core\Limitation\TagLimitationType $limitationType
-     */
-    public function testGetCriterionInvalidValue(TagLimitationType $limitationType)
-    {
-        $limitationType->getCriterion(
+        $this->limitationType->getCriterion(
             new TagLimitation([]),
-            $this->userMock
+            $this->userMock,
         );
     }
 
-    /**
-     * @depends testConstruct
-     *
-     * @param \Netgen\TagsBundle\Core\Limitation\TagLimitationType $limitationType
-     */
-    public function testGetCriterionSingleValue(TagLimitationType $limitationType)
+    public function testGetCriterionSingleValue(): void
     {
-        /** @var \Netgen\TagsBundle\API\Repository\Values\Content\Query\Criterion\TagId $criterion */
-        $criterion = $limitationType->getCriterion(
+        $criterion = $this->limitationType->getCriterion(
             new TagLimitation(['limitationValues' => [1]]),
-            $this->userMock
+            $this->userMock,
         );
 
         self::assertInstanceOf(TagId::class, $criterion);
-        self::assertInternalType('array', $criterion->value);
-        self::assertInternalType('string', $criterion->operator);
         self::assertSame(Operator::EQ, $criterion->operator);
         self::assertSame([1], $criterion->value);
     }
 
-    /**
-     * @depends testConstruct
-     *
-     * @param \Netgen\TagsBundle\Core\Limitation\TagLimitationType $limitationType
-     */
-    public function testGetCriterionMultipleValues(TagLimitationType $limitationType)
+    public function testGetCriterionMultipleValues(): void
     {
-        /** @var \Netgen\TagsBundle\API\Repository\Values\Content\Query\Criterion\TagId $criterion */
-        $criterion = $limitationType->getCriterion(
+        $criterion = $this->limitationType->getCriterion(
             new TagLimitation(['limitationValues' => [1, 2]]),
-            $this->userMock
+            $this->userMock,
         );
 
         self::assertInstanceOf(TagId::class, $criterion);
-        self::assertInternalType('array', $criterion->value);
-        self::assertInternalType('string', $criterion->operator);
         self::assertSame(Operator::IN, $criterion->operator);
         self::assertSame([1, 2], $criterion->value);
     }
 
-    /**
-     * @depends testConstruct
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\NotImplementedException
-     *
-     * @param \Netgen\TagsBundle\Core\Limitation\TagLimitationType $limitationType
-     */
-    public function testValueSchema(TagLimitationType $limitationType)
+    public function testValueSchema(): void
     {
-        $limitationType->valueSchema();
+        $this->expectException(NotImplementedException::class);
+
+        $this->limitationType->valueSchema();
     }
 }

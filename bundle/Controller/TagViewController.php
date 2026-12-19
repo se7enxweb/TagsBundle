@@ -1,19 +1,18 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Controller;
 
+use Ibexa\Bundle\Core\Controller;
 use Netgen\TagsBundle\View\TagView;
 
-class TagViewController extends Controller
+final class TagViewController extends Controller
 {
     /**
      * Action for rendering a tag view.
-     *
-     * @param \Netgen\TagsBundle\View\TagView $view
-     *
-     * @return \Netgen\TagsBundle\View\TagView
      */
-    public function viewAction(TagView $view)
+    public function viewAction(TagView $view): TagView
     {
         return $view;
     }

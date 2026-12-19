@@ -1,8 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Validator;
 
-use eZ\Publish\API\Repository\Exceptions\NotFoundException;
+use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
 use Netgen\TagsBundle\API\Repository\TagsService;
 use Netgen\TagsBundle\API\Repository\Values\Tags\Tag;
 use Netgen\TagsBundle\Validator\Constraints\RemoteId;
@@ -10,32 +12,13 @@ use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\ConstraintValidator;
 use Symfony\Component\Validator\Exception\UnexpectedTypeException;
 
-class RemoteIdValidator extends ConstraintValidator
+final class RemoteIdValidator extends ConstraintValidator
 {
-    /**
-     * @var \Netgen\TagsBundle\API\Repository\TagsService
-     */
-    protected $tagsService;
+    public function __construct(
+        private TagsService $tagsService,
+    ) {}
 
-    /**
-     * Constructor.
-     *
-     * @param \Netgen\TagsBundle\API\Repository\TagsService $tagsService
-     */
-    public function __construct(TagsService $tagsService)
-    {
-        $this->tagsService = $tagsService;
-    }
-
-    /**
-     * Checks if the passed value is valid.
-     *
-     * @param mixed $value The value that should be validated
-     * @param \Symfony\Component\Validator\Constraint $constraint The constraint for the validation
-     *
-     * @throws \Symfony\Component\Validator\Exception\UnexpectedTypeException If the type is unexpected
-     */
-    public function validate($value, Constraint $constraint)
+    public function validate(mixed $value, Constraint $constraint): void
     {
         if ($value === null) {
             return;
@@ -44,7 +27,7 @@ class RemoteIdValidator extends ConstraintValidator
         if (!$constraint instanceof RemoteId) {
             throw new UnexpectedTypeException(
                 $constraint,
-                RemoteId::class
+                RemoteId::class,
             );
         }
 
@@ -56,7 +39,7 @@ class RemoteIdValidator extends ConstraintValidator
                     ->setParameter('%remoteId%', $value)
                     ->addViolation();
             }
-        } catch (NotFoundException $e) {
+        } catch (NotFoundException) {
             // Do nothing
         }
     }

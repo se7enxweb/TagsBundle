@@ -1,17 +1,16 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Form\Type;
 
 use Netgen\TagsBundle\API\Repository\Values\Tags\SynonymCreateStruct;
 use Netgen\TagsBundle\Validator\Constraints\Structs\SynonymCreateStruct as SynonymCreateStructConstraint;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
-class SynonymCreateType extends AbstractType
+final class SynonymCreateType extends AbstractType
 {
-    /**
-     * {@inheritdoc}
-     */
-    public function configureOptions(OptionsResolver $resolver)
+    public function configureOptions(OptionsResolver $resolver): void
     {
         parent::configureOptions($resolver);
 
@@ -22,14 +21,11 @@ class SynonymCreateType extends AbstractType
                     'constraints' => [
                         new SynonymCreateStructConstraint(),
                     ],
-                ]
+                ],
             );
     }
 
-    /**
-     * {@inheritdoc}
-     */
-    public function getParent()
+    public function getParent(): string
     {
         return TagType::class;
     }

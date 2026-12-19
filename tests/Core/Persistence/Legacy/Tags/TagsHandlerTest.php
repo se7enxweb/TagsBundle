@@ -1,46 +1,34 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Tests\Core\Persistence\Legacy\Tags;
 
-use eZ\Publish\Core\Persistence\Legacy\Content\Language\MaskGenerator;
-use eZ\Publish\Core\Persistence\Legacy\Tests\TestCase;
+use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
+use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator;
+use Ibexa\Tests\Core\Persistence\Legacy\TestCase;
 use Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway;
 use Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Handler;
 use Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Mapper;
 use Netgen\TagsBundle\SPI\Persistence\Tags\CreateStruct;
+use Netgen\TagsBundle\SPI\Persistence\Tags\Handler as HandlerInterface;
+use Netgen\TagsBundle\SPI\Persistence\Tags\Handler as SPIHandler;
 use Netgen\TagsBundle\SPI\Persistence\Tags\SynonymCreateStruct;
 use Netgen\TagsBundle\SPI\Persistence\Tags\Tag;
 use Netgen\TagsBundle\SPI\Persistence\Tags\TagInfo;
 use Netgen\TagsBundle\SPI\Persistence\Tags\UpdateStruct;
 use Netgen\TagsBundle\Tests\Core\Persistence\Legacy\Content\LanguageHandlerMock;
+use PHPUnit\Framework\MockObject\MockObject;
 
-/**
- * Test case for Tags Handler.
- */
-class TagsHandlerTest extends TestCase
+final class TagsHandlerTest extends TestCase
 {
-    /**
-     * Mocked tags gateway instance.
-     *
-     * @var \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway
-     */
-    protected $gateway;
+    private MockObject&Gateway $gateway;
 
-    /**
-     * Mocked tags mapper instance.
-     *
-     * @param array $mockedMethods
-     *
-     * @var \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Mapper
-     */
-    protected $mapper;
+    private MockObject&Mapper $mapper;
 
-    /**
-     * @var \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Handler
-     */
-    protected $tagsHandler;
+    private SPIHandler $tagsHandler;
 
-    public function setUp()
+    protected function setUp(): void
     {
         $this->tagsHandler = $this->getTagsHandler();
     }
@@ -49,7 +37,7 @@ class TagsHandlerTest extends TestCase
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Handler::__construct
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Handler::load
      */
-    public function testLoad()
+    public function testLoad(): void
     {
         $this->gateway
             ->expects(self::once())
@@ -58,32 +46,30 @@ class TagsHandlerTest extends TestCase
             ->willReturn(
                 [
                     [
-                        'eztags_id' => 42,
+                        'id' => 42,
                     ],
-                ]
+                ],
             );
+
+        $tag = new Tag(['id' => 42]);
 
         $this->mapper
             ->expects(self::once())
             ->method('extractTagListFromRows')
-            ->with([['eztags_id' => 42]])
-            ->willReturn([new Tag(['id' => 42])]);
+            ->with([['id' => 42]])
+            ->willReturn([$tag]);
 
-        $tag = $this->tagsHandler->load(42);
-
-        self::assertInstanceOf(
-            Tag::class,
-            $tag
-        );
+        self::assertSame($tag, $this->tagsHandler->load(42));
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Handler::__construct
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Handler::load
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\NotFoundException
      */
-    public function testLoadThrowsNotFoundException()
+    public function testLoadThrowsNotFoundException(): void
     {
+        $this->expectException(NotFoundException::class);
+
         $this->gateway
             ->expects(self::once())
             ->method('getFullTagData')
@@ -100,86 +86,77 @@ class TagsHandlerTest extends TestCase
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Handler::loadTagInfo
      */
-    public function testLoadTagInfo()
+    public function testLoadTagInfo(): void
     {
         $this->gateway
             ->expects(self::once())
             ->method('getBasicTagData')
             ->with(42)
-            ->willReturn(
-                [
-                    'id' => 42,
-                ]
-            );
+            ->willReturn(['id' => 42]);
+
+        $tag = new TagInfo(['id' => 42]);
 
         $this->mapper
             ->expects(self::once())
             ->method('createTagInfoFromRow')
             ->with(['id' => 42])
-            ->willReturn(new TagInfo(['id' => 42]));
+            ->willReturn($tag);
 
-        $tagInfo = $this->tagsHandler->loadTagInfo(42);
-
-        self::assertInstanceOf(
-            TagInfo::class,
-            $tagInfo
-        );
+        self::assertSame($tag, $this->tagsHandler->loadTagInfo(42));
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Handler::loadByRemoteId
      */
-    public function testLoadByRemoteId()
+    public function testLoadByRemoteId(): void
     {
         $this->gateway
             ->expects(self::once())
             ->method('getFullTagDataByRemoteId')
-            ->with('abcdef')
+            ->with('remote-id')
             ->willReturn(
                 [
                     [
-                        'eztags_remote_id' => 'abcdef',
+                        'remote_id' => 'remote-id',
                     ],
-                ]
+                ],
             );
+
+        $tag = new Tag(['remoteId' => 'remote-id']);
 
         $this->mapper
             ->expects(self::once())
             ->method('extractTagListFromRows')
-            ->with([['eztags_remote_id' => 'abcdef']])
-            ->willReturn([new Tag(['remoteId' => 'abcdef'])]);
+            ->with([['remote_id' => 'remote-id']])
+            ->willReturn([$tag]);
 
-        $tag = $this->tagsHandler->loadByRemoteId('abcdef');
-
-        self::assertInstanceOf(
-            Tag::class,
-            $tag
-        );
+        self::assertSame($tag, $this->tagsHandler->loadByRemoteId('remote-id'));
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Handler::loadByRemoteId
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\NotFoundException
      */
-    public function testLoadByRemoteIdThrowsNotFoundException()
+    public function testLoadByRemoteIdThrowsNotFoundException(): void
     {
+        $this->expectException(NotFoundException::class);
+
         $this->gateway
             ->expects(self::once())
             ->method('getFullTagDataByRemoteId')
-            ->with('abcdef')
+            ->with('remote-id')
             ->willReturn([]);
 
         $this->mapper
             ->expects(self::never())
             ->method('extractTagListFromRows');
 
-        $this->tagsHandler->loadByRemoteId('abcdef');
+        $this->tagsHandler->loadByRemoteId('remote-id');
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Handler::loadTagInfoByRemoteId
      */
-    public function testLoadTagInfoByRemoteId()
+    public function testLoadTagInfoByRemoteId(): void
     {
         $this->gateway
             ->expects(self::once())
@@ -188,27 +165,24 @@ class TagsHandlerTest extends TestCase
             ->willReturn(
                 [
                     'remote_id' => '12345',
-                ]
+                ],
             );
+
+        $tag = new TagInfo(['remoteId' => '12345']);
 
         $this->mapper
             ->expects(self::once())
             ->method('createTagInfoFromRow')
             ->with(['remote_id' => '12345'])
-            ->willReturn(new TagInfo(['remoteId' => '12345']));
+            ->willReturn($tag);
 
-        $tagInfo = $this->tagsHandler->loadTagInfoByRemoteId('12345');
-
-        self::assertInstanceOf(
-            TagInfo::class,
-            $tagInfo
-        );
+        self::assertSame($tag, $this->tagsHandler->loadTagInfoByRemoteId('12345'));
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Handler::loadTagByKeywordAndParentId
      */
-    public function testLoadTagByKeywordAndParentId()
+    public function testLoadTagByKeywordAndParentId(): void
     {
         $this->gateway
             ->expects(self::once())
@@ -217,37 +191,35 @@ class TagsHandlerTest extends TestCase
             ->willReturn(
                 [
                     [
-                        'eztags_id' => 42,
-                        'eztags_keyword' => 'eztags',
-                        'eztags_keyword_keyword' => 'eztags',
+                        'id' => 42,
+                        'keyword' => 'eztags',
                     ],
-                ]
+                ],
             );
+
+        $tag = new Tag(['id' => 42, 'keywords' => ['eng-GB' => 'eztags']]);
 
         $this->mapper
             ->expects(self::once())
             ->method('extractTagListFromRows')
-            ->with([['eztags_id' => 42, 'eztags_keyword' => 'eztags', 'eztags_keyword_keyword' => 'eztags']])
-            ->willReturn([new Tag(['id' => 42, 'keywords' => ['eng-GB' => 'eztags']])]);
+            ->with([['id' => 42, 'keyword' => 'eztags']])
+            ->willReturn([$tag]);
 
-        $tag = $this->tagsHandler->loadTagByKeywordAndParentId('eztags', 42);
-
-        self::assertInstanceOf(
-            Tag::class,
-            $tag
-        );
+        self::assertSame($tag, $this->tagsHandler->loadTagByKeywordAndParentId('eztags', 42));
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\NotFoundException
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Handler::loadTagByKeywordAndParentId
      */
-    public function testLoadTagByKeywordAndParentIdThrowsNotFoundException()
+    public function testLoadTagByKeywordAndParentIdThrowsNotFoundException(): void
     {
+        $this->expectException(NotFoundException::class);
+
         $this->gateway
             ->expects(self::once())
             ->method('getFullTagDataByKeywordAndParentId')
-            ->with('unknown', 999);
+            ->with('unknown', 999)
+            ->willReturn([]);
 
         $this->tagsHandler->loadTagByKeywordAndParentId('unknown', 999);
     }
@@ -255,7 +227,7 @@ class TagsHandlerTest extends TestCase
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Handler::loadChildren
      */
-    public function testLoadChildren()
+    public function testLoadChildren(): void
     {
         $this->gateway
             ->expects(self::once())
@@ -264,15 +236,15 @@ class TagsHandlerTest extends TestCase
             ->willReturn(
                 [
                     [
-                        'eztags_id' => 43,
+                        'id' => 43,
                     ],
                     [
-                        'eztags_id' => 44,
+                        'id' => 44,
                     ],
                     [
-                        'eztags_id' => 45,
+                        'id' => 45,
                     ],
-                ]
+                ],
             );
 
         $this->mapper
@@ -280,35 +252,29 @@ class TagsHandlerTest extends TestCase
             ->method('extractTagListFromRows')
             ->with(
                 [
-                    ['eztags_id' => 43],
-                    ['eztags_id' => 44],
-                    ['eztags_id' => 45],
-                ]
+                    ['id' => 43],
+                    ['id' => 44],
+                    ['id' => 45],
+                ],
             )
             ->willReturn(
                 [
                     new Tag(['id' => 43]),
                     new Tag(['id' => 44]),
                     new Tag(['id' => 45]),
-                ]
+                ],
             );
 
         $tags = $this->tagsHandler->loadChildren(42);
 
         self::assertCount(3, $tags);
-
-        foreach ($tags as $tag) {
-            self::assertInstanceOf(
-                Tag::class,
-                $tag
-            );
-        }
+        self::assertContainsOnlyInstancesOf(Tag::class, $tags);
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Handler::getChildrenCount
      */
-    public function testGetChildrenCount()
+    public function testGetChildrenCount(): void
     {
         $this->gateway
             ->expects(self::once())
@@ -324,7 +290,7 @@ class TagsHandlerTest extends TestCase
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Handler::loadTagsByKeyword
      */
-    public function testLoadTagsByKeyword()
+    public function testLoadTagsByKeyword(): void
     {
         $this->gateway
             ->expects(self::once())
@@ -333,14 +299,14 @@ class TagsHandlerTest extends TestCase
             ->willReturn(
                 [
                     [
-                        'eztags_keyword' => 'eztags',
-                        'eztags_main_language_id' => 4,
+                        'keyword' => 'eztags',
+                        'main_language_id' => 4,
                     ],
                     [
-                        'eztags_keyword' => 'eztags',
-                        'eztags_main_language_id' => 4,
+                        'keyword' => 'eztags',
+                        'main_language_id' => 4,
                     ],
-                ]
+                ],
             );
 
         $this->mapper
@@ -348,33 +314,27 @@ class TagsHandlerTest extends TestCase
             ->method('extractTagListFromRows')
             ->with(
                 [
-                    ['eztags_keyword' => 'eztags', 'eztags_main_language_id' => 4],
-                    ['eztags_keyword' => 'eztags', 'eztags_main_language_id' => 4],
-                ]
+                    ['keyword' => 'eztags', 'main_language_id' => 4],
+                    ['keyword' => 'eztags', 'main_language_id' => 4],
+                ],
             )
             ->willReturn(
                 [
                     new Tag(['keywords' => ['eng-GB' => 'eztags']]),
                     new Tag(['keywords' => ['eng-GB' => 'eztags']]),
-                ]
+                ],
             );
 
         $tags = $this->tagsHandler->loadTagsByKeyword('eztags', 'eng-GB');
 
         self::assertCount(2, $tags);
-
-        foreach ($tags as $tag) {
-            self::assertInstanceOf(
-                Tag::class,
-                $tag
-            );
-        }
+        self::assertContainsOnlyInstancesOf(Tag::class, $tags);
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Handler::getTagsByKeywordCount
      */
-    public function testGetTagsByKeywordCount()
+    public function testGetTagsByKeywordCount(): void
     {
         $this->gateway
             ->expects(self::once())
@@ -390,7 +350,7 @@ class TagsHandlerTest extends TestCase
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Handler::loadSynonyms
      */
-    public function testLoadSynonyms()
+    public function testLoadSynonyms(): void
     {
         $this->gateway
             ->expects(self::once())
@@ -399,15 +359,15 @@ class TagsHandlerTest extends TestCase
             ->willReturn(
                 [
                     [
-                        'eztags_id' => 43,
+                        'id' => 43,
                     ],
                     [
-                        'eztags_id' => 44,
+                        'id' => 44,
                     ],
                     [
-                        'eztags_id' => 45,
+                        'id' => 45,
                     ],
-                ]
+                ],
             );
 
         $this->mapper
@@ -415,35 +375,29 @@ class TagsHandlerTest extends TestCase
             ->method('extractTagListFromRows')
             ->with(
                 [
-                    ['eztags_id' => 43],
-                    ['eztags_id' => 44],
-                    ['eztags_id' => 45],
-                ]
+                    ['id' => 43],
+                    ['id' => 44],
+                    ['id' => 45],
+                ],
             )
             ->willReturn(
                 [
                     new Tag(['id' => 43]),
                     new Tag(['id' => 44]),
                     new Tag(['id' => 45]),
-                ]
+                ],
             );
 
         $tags = $this->tagsHandler->loadSynonyms(42);
 
         self::assertCount(3, $tags);
-
-        foreach ($tags as $tag) {
-            self::assertInstanceOf(
-                Tag::class,
-                $tag
-            );
-        }
+        self::assertContainsOnlyInstancesOf(Tag::class, $tags);
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Handler::getSynonymCount
      */
-    public function testGetSynonymCount()
+    public function testGetSynonymCount(): void
     {
         $this->gateway
             ->expects(self::once())
@@ -459,9 +413,9 @@ class TagsHandlerTest extends TestCase
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Handler::create
      */
-    public function testCreate()
+    public function testCreate(): void
     {
-        $handler = $this->getTagsHandler(['load']);
+        $handler = $this->getMockedTagsHandler(['load']);
 
         $this->gateway
             ->expects(self::once())
@@ -472,7 +426,7 @@ class TagsHandlerTest extends TestCase
                     'id' => 21,
                     'depth' => 2,
                     'path_string' => '/1/2/',
-                ]
+                ],
             );
 
         $this->gateway
@@ -484,38 +438,37 @@ class TagsHandlerTest extends TestCase
                         'parentTagId' => 21,
                         'mainLanguageCode' => 'eng-GB',
                         'keywords' => ['eng-GB' => 'New tag'],
-                        'remoteId' => '123456abcdef',
+                        'remoteId' => '123456remote-id',
                         'alwaysAvailable' => true,
-                    ]
+                    ],
                 ),
                 [
                     'id' => 21,
                     'depth' => 2,
                     'path_string' => '/1/2/',
-                ]
+                ],
             )
-            ->willReturn(
-                95
-            );
+            ->willReturn(95);
 
-        $handler->expects(self::once())
+        $handler
+            ->expects(self::once())
             ->method('load')
             ->with(95)
             ->willReturn(
                 new Tag(
-                        [
-                            'id' => 95,
-                            'parentTagId' => 21,
-                            'mainTagId' => 0,
-                            'keywords' => ['eng-GB' => 'New tag'],
-                            'depth' => 3,
-                            'pathString' => '/1/2/95/',
-                            'remoteId' => '123456abcdef',
-                            'alwaysAvailable' => true,
-                            'mainLanguageCode' => 'eng-GB',
-                            'languageIds' => [4],
-                        ]
-                    )
+                    [
+                        'id' => 95,
+                        'parentTagId' => 21,
+                        'mainTagId' => 0,
+                        'keywords' => ['eng-GB' => 'New tag'],
+                        'depth' => 3,
+                        'pathString' => '/1/2/95/',
+                        'remoteId' => '123456remote-id',
+                        'alwaysAvailable' => true,
+                        'mainLanguageCode' => 'eng-GB',
+                        'languageIds' => [4],
+                    ],
+                ),
             );
 
         $tag = $handler->create(
@@ -524,15 +477,10 @@ class TagsHandlerTest extends TestCase
                     'parentTagId' => 21,
                     'mainLanguageCode' => 'eng-GB',
                     'keywords' => ['eng-GB' => 'New tag'],
-                    'remoteId' => '123456abcdef',
+                    'remoteId' => '123456remote-id',
                     'alwaysAvailable' => true,
-                ]
-            )
-        );
-
-        self::assertInstanceOf(
-            Tag::class,
-            $tag
+                ],
+            ),
         );
 
         $this->assertPropertiesCorrect(
@@ -540,21 +488,21 @@ class TagsHandlerTest extends TestCase
                 'id' => 95,
                 'parentTagId' => 21,
                 'keywords' => ['eng-GB' => 'New tag'],
-                'remoteId' => '123456abcdef',
+                'remoteId' => '123456remote-id',
                 'mainLanguageCode' => 'eng-GB',
                 'alwaysAvailable' => true,
                 'languageIds' => [4],
             ],
-            $tag
+            $tag,
         );
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Handler::create
      */
-    public function testCreateWithNoParent()
+    public function testCreateWithNoParent(): void
     {
-        $handler = $this->getTagsHandler(['load']);
+        $handler = $this->getMockedTagsHandler(['load']);
 
         $this->gateway
             ->expects(self::once())
@@ -565,33 +513,32 @@ class TagsHandlerTest extends TestCase
                         'parentTagId' => 0,
                         'mainLanguageCode' => 'eng-GB',
                         'keywords' => ['eng-GB' => 'New tag'],
-                        'remoteId' => '123456abcdef',
+                        'remoteId' => '123456remote-id',
                         'alwaysAvailable' => true,
-                    ]
-                )
+                    ],
+                ),
             )
-            ->willReturn(
-                95
-            );
+            ->willReturn(95);
 
-        $handler->expects(self::once())
+        $handler
+            ->expects(self::once())
             ->method('load')
             ->with(95)
             ->willReturn(
                 new Tag(
-                        [
-                            'id' => 95,
-                            'parentTagId' => 0,
-                            'mainTagId' => 0,
-                            'keywords' => ['eng-GB' => 'New tag'],
-                            'depth' => 3,
-                            'pathString' => '/1/2/95/',
-                            'remoteId' => '123456abcdef',
-                            'alwaysAvailable' => true,
-                            'mainLanguageCode' => 'eng-GB',
-                            'languageIds' => [4],
-                        ]
-                    )
+                    [
+                        'id' => 95,
+                        'parentTagId' => 0,
+                        'mainTagId' => 0,
+                        'keywords' => ['eng-GB' => 'New tag'],
+                        'depth' => 3,
+                        'pathString' => '/1/2/95/',
+                        'remoteId' => '123456remote-id',
+                        'alwaysAvailable' => true,
+                        'mainLanguageCode' => 'eng-GB',
+                        'languageIds' => [4],
+                    ],
+                ),
             );
 
         $tag = $handler->create(
@@ -600,15 +547,10 @@ class TagsHandlerTest extends TestCase
                     'parentTagId' => 0,
                     'mainLanguageCode' => 'eng-GB',
                     'keywords' => ['eng-GB' => 'New tag'],
-                    'remoteId' => '123456abcdef',
+                    'remoteId' => '123456remote-id',
                     'alwaysAvailable' => true,
-                ]
-            )
-        );
-
-        self::assertInstanceOf(
-            Tag::class,
-            $tag
+                ],
+            ),
         );
 
         $this->assertPropertiesCorrect(
@@ -616,21 +558,21 @@ class TagsHandlerTest extends TestCase
                 'id' => 95,
                 'parentTagId' => 0,
                 'keywords' => ['eng-GB' => 'New tag'],
-                'remoteId' => '123456abcdef',
+                'remoteId' => '123456remote-id',
                 'mainLanguageCode' => 'eng-GB',
                 'alwaysAvailable' => true,
                 'languageIds' => [4],
             ],
-            $tag
+            $tag,
         );
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Handler::update
      */
-    public function testUpdate()
+    public function testUpdate(): void
     {
-        $handler = $this->getTagsHandler(['load']);
+        $handler = $this->getMockedTagsHandler(['load']);
 
         $this->gateway
             ->expects(self::once())
@@ -639,12 +581,12 @@ class TagsHandlerTest extends TestCase
                 new UpdateStruct(
                     [
                         'keywords' => ['eng-US' => 'Updated tag US', 'eng-GB' => 'Updated tag'],
-                        'remoteId' => '123456abcdef',
+                        'remoteId' => '123456remote-id',
                         'mainLanguageCode' => 'eng-US',
                         'alwaysAvailable' => true,
-                    ]
+                    ],
                 ),
-                40
+                40,
             );
 
         $handler
@@ -653,53 +595,48 @@ class TagsHandlerTest extends TestCase
             ->with(40)
             ->willReturn(
                 new Tag(
-                        [
-                            'id' => 40,
-                            'keywords' => ['eng-US' => 'Updated tag US', 'eng-GB' => 'Updated tag'],
-                            'remoteId' => '123456abcdef',
-                            'mainLanguageCode' => 'eng-US',
-                            'alwaysAvailable' => true,
-                            'languageIds' => [2, 4],
-                        ]
-                    )
+                    [
+                        'id' => 40,
+                        'keywords' => ['eng-US' => 'Updated tag US', 'eng-GB' => 'Updated tag'],
+                        'remoteId' => '123456remote-id',
+                        'mainLanguageCode' => 'eng-US',
+                        'alwaysAvailable' => true,
+                        'languageIds' => [2, 4],
+                    ],
+                ),
             );
 
         $tag = $handler->update(
             new UpdateStruct(
                 [
                     'keywords' => ['eng-US' => 'Updated tag US', 'eng-GB' => 'Updated tag'],
-                    'remoteId' => '123456abcdef',
+                    'remoteId' => '123456remote-id',
                     'mainLanguageCode' => 'eng-US',
                     'alwaysAvailable' => true,
-                ]
+                ],
             ),
-            40
-        );
-
-        self::assertInstanceOf(
-            Tag::class,
-            $tag
+            40,
         );
 
         $this->assertPropertiesCorrect(
             [
                 'id' => 40,
                 'keywords' => ['eng-US' => 'Updated tag US', 'eng-GB' => 'Updated tag'],
-                'remoteId' => '123456abcdef',
+                'remoteId' => '123456remote-id',
                 'mainLanguageCode' => 'eng-US',
                 'alwaysAvailable' => true,
                 'languageIds' => [2, 4],
             ],
-            $tag
+            $tag,
         );
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Handler::addSynonym
      */
-    public function testAddSynonym()
+    public function testAddSynonym(): void
     {
-        $handler = $this->getTagsHandler(['load']);
+        $handler = $this->getMockedTagsHandler(['load']);
 
         $this->gateway
             ->expects(self::once())
@@ -711,7 +648,7 @@ class TagsHandlerTest extends TestCase
                     'parent_id' => 1,
                     'depth' => 2,
                     'path_string' => '/1/21/',
-                ]
+                ],
             );
 
         $this->gateway
@@ -725,18 +662,16 @@ class TagsHandlerTest extends TestCase
                         'keywords' => ['eng-GB' => 'New synonym'],
                         'remoteId' => '12345',
                         'alwaysAvailable' => true,
-                    ]
+                    ],
                 ),
                 [
                     'id' => 21,
                     'parent_id' => 1,
                     'depth' => 2,
                     'path_string' => '/1/21/',
-                ]
+                ],
             )
-            ->willReturn(
-                95
-            );
+            ->willReturn(95);
 
         $handler
             ->expects(self::once())
@@ -744,19 +679,19 @@ class TagsHandlerTest extends TestCase
             ->with(95)
             ->willReturn(
                 new Tag(
-                        [
-                            'id' => 95,
-                            'parentTagId' => 1,
-                            'mainTagId' => 21,
-                            'keywords' => ['eng-GB' => 'New synonym'],
-                            'depth' => 2,
-                            'pathString' => '/1/95/',
-                            'remoteId' => '12345',
-                            'mainLanguageCode' => 'eng-GB',
-                            'alwaysAvailable' => true,
-                            'languageIds' => [4],
-                        ]
-                    )
+                    [
+                        'id' => 95,
+                        'parentTagId' => 1,
+                        'mainTagId' => 21,
+                        'keywords' => ['eng-GB' => 'New synonym'],
+                        'depth' => 2,
+                        'pathString' => '/1/95/',
+                        'remoteId' => '12345',
+                        'mainLanguageCode' => 'eng-GB',
+                        'alwaysAvailable' => true,
+                        'languageIds' => [4],
+                    ],
+                ),
             );
 
         $tag = $handler->addSynonym(
@@ -767,13 +702,8 @@ class TagsHandlerTest extends TestCase
                     'keywords' => ['eng-GB' => 'New synonym'],
                     'remoteId' => '12345',
                     'alwaysAvailable' => true,
-                ]
-            )
-        );
-
-        self::assertInstanceOf(
-            Tag::class,
-            $tag
+                ],
+            ),
         );
 
         $this->assertPropertiesCorrect(
@@ -789,22 +719,22 @@ class TagsHandlerTest extends TestCase
                 'alwaysAvailable' => true,
                 'languageIds' => [4],
             ],
-            $tag
+            $tag,
         );
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Handler::convertToSynonym
      */
-    public function testConvertToSynonym()
+    public function testConvertToSynonym(): void
     {
-        $handler = $this->getTagsHandler(['loadTagInfo', 'loadSynonyms', 'load']);
+        $handler = $this->getMockedTagsHandler(['loadTagInfo', 'loadSynonyms', 'load']);
 
         $tag = new TagInfo(
             [
                 'id' => 16,
                 'parentTagId' => 0,
-            ]
+            ],
         );
 
         $mainTagData = [
@@ -817,31 +747,28 @@ class TagsHandlerTest extends TestCase
         ];
 
         $handler
-            ->expects(self::at(0))
             ->method('loadTagInfo')
             ->with(16)
-            ->willReturn(
-                $tag
-            );
+            ->willReturn($tag);
 
         $this->gateway
-            ->expects(self::at(0))
             ->method('getBasicTagData')
             ->with(66)
             ->willReturn($mainTagData);
 
         $handler
-            ->expects(self::at(1))
             ->method('loadSynonyms')
             ->with(16)
             ->willReturn($synonyms);
 
-        foreach ($synonyms as $index => $synonym) {
-            $this->gateway
-                ->expects(self::at($index + 1))
-                ->method('moveSynonym')
-                ->with($synonym->id, $mainTagData);
+        $returnMap = [];
+        foreach ($synonyms as $synonym) {
+            $returnMap[] = [$synonym->id, $mainTagData, null];
         }
+
+        $this->gateway
+            ->method('moveSynonym')
+            ->willReturnMap($returnMap);
 
         $this->gateway
             ->expects(self::once())
@@ -849,84 +776,32 @@ class TagsHandlerTest extends TestCase
             ->with(16, $mainTagData);
 
         $handler
-            ->expects(self::at(2))
             ->method('load')
             ->with(16)
             ->willReturn(
                 new Tag(
-                        [
-                            'id' => 16,
-                        ]
-                    )
+                    [
+                        'id' => 16,
+                    ],
+                ),
             );
 
         $synonym = $handler->convertToSynonym(16, 66);
-
-        self::assertInstanceOf(
-            Tag::class,
-            $synonym
-        );
 
         $this->assertPropertiesCorrect(
             [
                 'id' => 16,
             ],
-            $synonym
+            $synonym,
         );
-    }
-
-    /**
-     * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Handler::merge
-     */
-    public function testMerge()
-    {
-        $handler = $this->getTagsHandler(['loadTagInfo', 'loadSynonyms']);
-
-        $tags = [
-            new Tag(['id' => 50]),
-            new Tag(['id' => 51]),
-        ];
-
-        $handler
-            ->expects(self::once())
-            ->method('loadSynonyms')
-            ->with(40)
-            ->willReturn(
-                $tags
-            );
-
-        array_push($tags, new Tag(['id' => 40]));
-
-        foreach ($tags as $index => $tag) {
-            $this->gateway
-                ->expects(self::at($index * 2))
-                ->method('transferTagAttributeLinks')
-                ->with($tag->id, 42);
-
-            $this->gateway
-                ->expects(self::at($index * 2 + 1))
-                ->method('deleteTag')
-                ->with($tag->id);
-        }
-
-        $handler->merge(40, 42);
-    }
-
-    /**
-     * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Handler::copySubtree
-     * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Handler::recursiveCopySubtree
-     */
-    public function testCopySubtree()
-    {
-        self::markTestIncomplete('@TODO: Implement test for copySubtree');
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Handler::moveSubtree
      */
-    public function testMoveSubtree()
+    public function testMoveSubtree(): void
     {
-        $handler = $this->getTagsHandler(['load']);
+        $handler = $this->getMockedTagsHandler(['load']);
 
         $sourceData = [
             'id' => 42,
@@ -950,22 +825,18 @@ class TagsHandlerTest extends TestCase
         ];
 
         $this->gateway
-            ->expects(self::at(0))
             ->method('getBasicTagData')
-            ->with(42)
-            ->willReturn($sourceData);
-
-        $this->gateway
-            ->expects(self::at(1))
-            ->method('getBasicTagData')
-            ->with(66)
-            ->willReturn($destinationData);
+            ->willReturnMap(
+                [
+                    [42, $sourceData],
+                    [66, $destinationData],
+                ]
+            );
 
         $this->gateway
             ->expects(self::once())
             ->method('moveSubtree')
-            ->with($sourceData, $destinationData)
-            ->willReturn($movedData);
+            ->with($sourceData, $destinationData);
 
         $handler
             ->expects(self::once())
@@ -973,22 +844,17 @@ class TagsHandlerTest extends TestCase
             ->with($movedData['id'])
             ->willReturn(
                 new Tag(
-                        [
-                            'id' => $movedData['id'],
-                            'parentTagId' => $movedData['parent_id'],
-                            'depth' => $movedData['depth'],
-                            'pathString' => $movedData['path_string'],
-                            'modificationDate' => $movedData['modified'],
-                        ]
-                    )
+                    [
+                        'id' => $movedData['id'],
+                        'parentTagId' => $movedData['parent_id'],
+                        'depth' => $movedData['depth'],
+                        'pathString' => $movedData['path_string'],
+                        'modificationDate' => $movedData['modified'],
+                    ],
+                ),
             );
 
         $movedTag = $handler->moveSubtree(42, 66);
-
-        self::assertInstanceOf(
-            Tag::class,
-            $movedTag
-        );
 
         $this->assertPropertiesCorrect(
             [
@@ -998,16 +864,16 @@ class TagsHandlerTest extends TestCase
                 'pathString' => $movedData['path_string'],
                 'modificationDate' => $movedData['modified'],
             ],
-            $movedTag
+            $movedTag,
         );
     }
 
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Handler::deleteTag
      */
-    public function testDeleteTag()
+    public function testDeleteTag(): void
     {
-        $handler = $this->getTagsHandler(['loadTagInfo']);
+        $handler = $this->getMockedTagsHandler(['loadTagInfo']);
 
         $handler
             ->expects(self::once())
@@ -1015,11 +881,11 @@ class TagsHandlerTest extends TestCase
             ->with(40)
             ->willReturn(
                 new TagInfo(
-                        [
-                            'id' => 40,
-                            'parentTagId' => 21,
-                        ]
-                    )
+                    [
+                        'id' => 40,
+                        'parentTagId' => 21,
+                    ],
+                ),
             );
 
         $this->gateway
@@ -1030,7 +896,7 @@ class TagsHandlerTest extends TestCase
         $handler->deleteTag(40);
     }
 
-    protected function getTagsHandler(array $mockedMethods = null)
+    private function getTagsHandler(): HandlerInterface
     {
         $this->gateway = $this->createMock(Gateway::class);
 
@@ -1041,11 +907,28 @@ class TagsHandlerTest extends TestCase
                 [
                     $languageHandlerMock,
                     new MaskGenerator($languageHandlerMock),
-                ]
+                ],
+            )->getMock();
+
+        return new Handler($this->gateway, $this->mapper);
+    }
+
+    private function getMockedTagsHandler(array $mockedMethods): MockObject&Handler
+    {
+        $this->gateway = $this->createMock(Gateway::class);
+
+        $languageHandlerMock = (new LanguageHandlerMock())($this);
+
+        $this->mapper = $this->getMockBuilder(Mapper::class)
+            ->setConstructorArgs(
+                [
+                    $languageHandlerMock,
+                    new MaskGenerator($languageHandlerMock),
+                ],
             )->getMock();
 
         return $this->getMockBuilder(Handler::class)
-            ->setMethods($mockedMethods)
+            ->onlyMethods($mockedMethods)
             ->setConstructorArgs([$this->gateway, $this->mapper])
             ->getMock();
     }

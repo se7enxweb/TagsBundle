@@ -1,33 +1,29 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Form\Type\FieldType;
 
-use eZ\Publish\API\Repository\FieldTypeService;
-use eZ\Publish\API\Repository\Values\Content\Field;
+use Ibexa\Contracts\Core\Repository\FieldTypeService;
+use Ibexa\Contracts\Core\Repository\Values\Content\Field;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\HiddenType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
-class TagsFieldType extends AbstractType
+final class TagsFieldType extends AbstractType
 {
-    /**
-     * @var \eZ\Publish\API\Repository\FieldTypeService
-     */
-    private $fieldTypeService;
+    public function __construct(
+        private FieldTypeService $fieldTypeService,
+    ) {}
 
-    public function __construct(FieldTypeService $fieldTypeService)
-    {
-        $this->fieldTypeService = $fieldTypeService;
-    }
-
-    public function configureOptions(OptionsResolver $resolver)
+    public function configureOptions(OptionsResolver $resolver): void
     {
         $resolver->setRequired(['field']);
         $resolver->setAllowedTypes('field', Field::class);
     }
 
-    public function buildForm(FormBuilderInterface $builder, array $options)
+    public function buildForm(FormBuilderInterface $builder, array $options): void
     {
         $builder
             ->add('ids', HiddenType::class)
@@ -37,13 +33,13 @@ class TagsFieldType extends AbstractType
             ->addModelTransformer(
                 new FieldValueTransformer(
                     $this->fieldTypeService->getFieldType('eztags'),
-                    $options['field']
-                )
+                    $options['field'],
+                ),
             );
     }
 
-    public function getBlockPrefix()
+    public function getBlockPrefix(): string
     {
-        return 'ezplatform_fieldtype_eztags';
+        return 'ibexa_fieldtype_eztags';
     }
 }

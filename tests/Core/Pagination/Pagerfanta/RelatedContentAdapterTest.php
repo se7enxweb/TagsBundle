@@ -1,27 +1,27 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Tests\Core\Pagination\Pagerfanta;
 
-use eZ\Publish\Core\Repository\Values\Content\Content;
+use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
+use Ibexa\Core\Repository\Values\Content\Content;
 use Netgen\TagsBundle\API\Repository\TagsService;
 use Netgen\TagsBundle\API\Repository\Values\Tags\Tag;
 use Netgen\TagsBundle\Core\Pagination\Pagerfanta\RelatedContentAdapter;
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-class RelatedContentAdapterTest extends TestCase
+final class RelatedContentAdapterTest extends TestCase
 {
-    /**
-     * @var \Netgen\TagsBundle\API\Repository\TagsService|\PHPUnit_Framework_MockObject_MockObject
-     */
-    protected $tagsService;
+    private MockObject&TagsService $tagsService;
 
-    /**
-     * Sets up the test.
-     */
-    protected function setUp()
+    private MockObject&ConfigResolverInterface $configResolver;
+
+    protected function setUp(): void
     {
-        parent::setUp();
         $this->tagsService = $this->createMock(TagsService::class);
+        $this->configResolver = $this->createMock(ConfigResolverInterface::class);
     }
 
     /**
@@ -29,20 +29,20 @@ class RelatedContentAdapterTest extends TestCase
      * @covers \Netgen\TagsBundle\Core\Pagination\Pagerfanta\RelatedContentAdapter::getNbResults
      * @covers \Netgen\TagsBundle\Core\Pagination\Pagerfanta\RelatedContentAdapter::setTag
      */
-    public function testGetNbResults()
+    public function testGetNbResults(): void
     {
         $nbResults = 4;
 
         $tag = new Tag(
             [
                 'id' => 42,
-            ]
+            ],
         );
 
         $this->tagsService
             ->expects(self::once())
             ->method('getRelatedContentCount')
-            ->with(self::equalTo($tag))
+            ->with(self::identicalTo($tag))
             ->willReturn($nbResults);
 
         $adapter = $this->getAdapter($tag, $this->tagsService);
@@ -57,13 +57,13 @@ class RelatedContentAdapterTest extends TestCase
      * @covers \Netgen\TagsBundle\Core\Pagination\Pagerfanta\RelatedContentAdapter::getNbResults
      * @covers \Netgen\TagsBundle\Core\Pagination\Pagerfanta\RelatedContentAdapter::setTag
      */
-    public function testGetNbResultsWithoutTag()
+    public function testGetNbResultsWithoutTag(): void
     {
         $this->tagsService
             ->expects(self::never())
             ->method('getRelatedContentCount');
 
-        $adapter = new RelatedContentAdapter($this->tagsService);
+        $adapter = new RelatedContentAdapter($this->tagsService, $this->configResolver);
         self::assertSame(0, $adapter->getNbResults());
     }
 
@@ -72,7 +72,7 @@ class RelatedContentAdapterTest extends TestCase
      * @covers \Netgen\TagsBundle\Core\Pagination\Pagerfanta\RelatedContentAdapter::getSlice
      * @covers \Netgen\TagsBundle\Core\Pagination\Pagerfanta\RelatedContentAdapter::setTag
      */
-    public function testGetSlice()
+    public function testGetSlice(): void
     {
         $offset = 2;
         $limit = 2;
@@ -81,40 +81,45 @@ class RelatedContentAdapterTest extends TestCase
         $tag = new Tag(
             [
                 'id' => 42,
-            ]
+            ],
         );
 
         $relatedContent = [
             new Content(
                 [
                     'internalFields' => [],
-                ]
+                ],
             ),
             new Content(
                 [
                     'internalFields' => [],
-                ]
+                ],
             ),
         ];
 
         $this->tagsService
             ->expects(self::once())
             ->method('getRelatedContentCount')
-            ->with(self::equalTo($tag))
+            ->with(self::identicalTo($tag))
             ->willReturn($nbResults);
 
-        $this
-            ->tagsService
+        $this->tagsService
             ->expects(self::once())
             ->method('getRelatedContent')
             ->with(
-                self::equalTo($tag),
-                self::equalTo($offset),
-                self::equalTo($limit)
+                self::identicalTo($tag),
+                self::identicalTo($offset),
+                self::identicalTo($limit),
             )
-            ->willReturn(
-                $relatedContent
-            );
+            ->willReturn($relatedContent);
+
+        $this->configResolver
+            ->method('getParameter')
+            ->with(
+                self::identicalTo('tag_view.related_content_list.return_content_info'),
+                self::identicalTo('netgen_tags'),
+            )
+            ->willReturn(true);
 
         $adapter = $this->getAdapter($tag, $this->tagsService);
 
@@ -127,7 +132,7 @@ class RelatedContentAdapterTest extends TestCase
      * @covers \Netgen\TagsBundle\Core\Pagination\Pagerfanta\RelatedContentAdapter::getSlice
      * @covers \Netgen\TagsBundle\Core\Pagination\Pagerfanta\RelatedContentAdapter::setTag
      */
-    public function testGetSliceWithoutTag()
+    public function testGetSliceWithoutTag(): void
     {
         $this->tagsService
             ->expects(self::never())
@@ -138,22 +143,17 @@ class RelatedContentAdapterTest extends TestCase
             ->expects(self::never())
             ->method('getRelatedContent');
 
-        $adapter = new RelatedContentAdapter($this->tagsService);
+        $adapter = new RelatedContentAdapter($this->tagsService, $this->configResolver);
 
-        self::assertSame([], $adapter->getSlice(2, 2));
+        self::assertCount(0, $adapter->getSlice(2, 2));
     }
 
     /**
      * Returns the adapter to test.
-     *
-     * @param \Netgen\TagsBundle\API\Repository\Values\Tags\Tag $tag
-     * @param \Netgen\TagsBundle\API\Repository\TagsService $tagsService
-     *
-     * @return \Netgen\TagsBundle\Core\Pagination\Pagerfanta\RelatedContentAdapter
      */
-    protected function getAdapter(Tag $tag, TagsService $tagsService)
+    private function getAdapter(Tag $tag, TagsService $tagsService): RelatedContentAdapter
     {
-        $adapter = new RelatedContentAdapter($tagsService);
+        $adapter = new RelatedContentAdapter($tagsService, $this->configResolver);
         $adapter->setTag($tag);
 
         return $adapter;

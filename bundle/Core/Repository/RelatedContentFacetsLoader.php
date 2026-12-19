@@ -1,62 +1,47 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Core\Repository;
 
-use eZ\Publish\API\Repository\SearchService;
-use eZ\Publish\API\Repository\Values\Content\Query;
-use eZ\Publish\Core\Base\Exceptions\UnauthorizedException;
+use Ibexa\Contracts\Core\Repository\SearchService;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query;
+use Ibexa\Contracts\Core\Repository\Values\Content\Search\AggregationResultCollection;
+use Ibexa\Core\Base\Exceptions\UnauthorizedException;
 use Netgen\TagsBundle\API\Repository\Values\Content\Query\Criterion\TagId;
 use Netgen\TagsBundle\API\Repository\Values\Tags\Tag;
 use Netgen\TagsBundle\Exception\FacetingNotSupportedException;
 
-class RelatedContentFacetsLoader
+use function count;
+
+final class RelatedContentFacetsLoader
 {
-    /**
-     * @var \Netgen\TagsBundle\Core\Repository\TagsService
-     */
-    private $tagsService;
-
-    /**
-     * @var \eZ\Publish\API\Repository\SearchService
-     */
-    private $searchService;
-
-    /**
-     * RelatedContentFacetsLoader constructor.
-     *
-     * @param \Netgen\TagsBundle\Core\Repository\TagsService $tagsService
-     * @param \eZ\Publish\API\Repository\SearchService $searchService
-     */
-    public function __construct(TagsService $tagsService, SearchService $searchService)
-    {
-        $this->tagsService = $tagsService;
-        $this->searchService = $searchService;
-    }
+    public function __construct(
+        private TagsService $tagsService,
+        private SearchService $searchService,
+    ) {}
 
     /**
      * Returns facets for given $facetBuilders,
      * for content tagged with $tag.
      *
-     * @param \Netgen\TagsBundle\API\Repository\Values\Tags\Tag $tag
-     * @param \eZ\Publish\API\Repository\Values\Content\Query\FacetBuilder[] $facetBuilders
+     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Query\Aggregation[] $aggregations
      *
-     * @throws \eZ\Publish\Core\Base\Exceptions\UnauthorizedException
      * @throws \Netgen\TagsBundle\Exception\FacetingNotSupportedException
-     *
-     * @return \eZ\Publish\API\Repository\Values\Content\Search\Facet[]
+     * @throws \Ibexa\Core\Base\Exceptions\UnauthorizedException
      */
-    public function getRelatedContentFacets(Tag $tag, array $facetBuilders = [])
+    public function getRelatedContentFacets(Tag $tag, array $aggregations = []): AggregationResultCollection
     {
         if ($this->tagsService->hasAccess('tags', 'read') === false) {
             throw new UnauthorizedException('tags', 'read');
         }
 
-        if (!$this->searchService->supports(SearchService::CAPABILITY_FACETS)) {
+        if (!$this->searchService->supports(SearchService::CAPABILITY_AGGREGATIONS)) {
             throw new FacetingNotSupportedException('Faceting for related content is not supported');
         }
 
-        if (empty($facetBuilders)) {
-            return [];
+        if (count($aggregations) === 0) {
+            return new AggregationResultCollection();
         }
 
         $searchResult = $this->searchService->findContentInfo(
@@ -64,11 +49,11 @@ class RelatedContentFacetsLoader
                 [
                     'limit' => 0,
                     'filter' => new TagId($tag->id),
-                    'facetBuilders' => $facetBuilders,
-                ]
-            )
+                    'aggregations' => $aggregations,
+                ],
+            ),
         );
 
-        return $searchResult->facets;
+        return $searchResult->aggregations;
     }
 }

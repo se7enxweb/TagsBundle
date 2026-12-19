@@ -1,18 +1,17 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\SPI\Persistence\Tags;
 
-use eZ\Publish\SPI\Persistence\ValueObject;
+use Ibexa\Contracts\Core\Persistence\ValueObject;
 
-class SearchResult extends ValueObject
+final class SearchResult extends ValueObject
 {
     /**
      * @var \Netgen\TagsBundle\SPI\Persistence\Tags\Tag[]
      */
-    public $tags;
+    public array $tags;
 
-    /**
-     * @var int
-     */
-    public $totalCount;
+    public int $totalCount;
 }

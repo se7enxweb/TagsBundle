@@ -1,58 +1,32 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Controller\Admin;
 
-use eZ\Publish\API\Repository\ContentTypeService;
-use eZ\Publish\API\Repository\Values\Content\Query\Criterion\ContentTypeIdentifier;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\ContentTypeIdentifier;
 use Netgen\TagsBundle\API\Repository\Values\Tags\Tag;
 use Netgen\TagsBundle\Core\Pagination\Pagerfanta\RelatedContentAdapter;
 use Netgen\TagsBundle\Core\Search\RelatedContent\SortClauseMapper;
 use Netgen\TagsBundle\Form\Type\RelatedContentFilterType;
-use Pagerfanta\Adapter\AdapterInterface;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 
-class RelatedContentController extends Controller
+use function count;
+
+final class RelatedContentController extends Controller
 {
-    /**
-     * @var \Pagerfanta\Adapter\AdapterInterface
-     */
-    protected $adapter;
-
-    /**
-     * @var \eZ\Publish\API\Repository\ContentTypeService
-     */
-    protected $contentTypeService;
-
-    /**
-     * @var \Netgen\TagsBundle\Core\Search\RelatedContent\SortClauseMapper
-     */
-    protected $sortClauseMapper;
-
-    /**
-     * Constructor.
-     *
-     * @param \Pagerfanta\Adapter\AdapterInterface $adapter
-     * @param \eZ\Publish\API\Repository\ContentTypeService $contentTypeService
-     * @param \Netgen\TagsBundle\Core\Search\RelatedContent\SortClauseMapper $sortClauseMapper
-     */
-    public function __construct(AdapterInterface $adapter, ContentTypeService $contentTypeService, SortClauseMapper $sortClauseMapper)
-    {
-        $this->adapter = $adapter;
-        $this->contentTypeService = $contentTypeService;
-        $this->sortClauseMapper = $sortClauseMapper;
-    }
+    public function __construct(
+        private RelatedContentAdapter $adapter,
+        private SortClauseMapper $sortClauseMapper,
+    ) {}
 
     /**
      * Rendering a view which shows related content of tag.
-     *
-     * @param \Symfony\Component\HttpFoundation\Request $request
-     * @param \Netgen\TagsBundle\API\Repository\Values\Tags\Tag $tag
-     *
-     * @return \Symfony\Component\HttpFoundation\Response
      */
-    public function relatedContentAction(Request $request, Tag $tag)
+    public function relatedContentAction(Request $request, Tag $tag): Response
     {
-        $this->denyAccessUnlessGranted('ez:tags:read');
+        $this->denyAccessUnlessGranted('ibexa:tags:read');
 
         $currentPage = (int) $request->query->get('page');
         $configResolver = $this->getConfigResolver();
@@ -63,7 +37,7 @@ class RelatedContentController extends Controller
             null,
             [
                 'tag' => $tag,
-            ]
+            ],
         );
 
         $form->handleRequest($request);
@@ -73,7 +47,7 @@ class RelatedContentController extends Controller
             $sortOption = $form->get('sort')->getData();
 
             if ($this->adapter instanceof RelatedContentAdapter) {
-                if (!empty($contentTypeFilter)) {
+                if (count($contentTypeFilter) > 0) {
                     $additionalCriteria = [
                         new ContentTypeIdentifier($contentTypeFilter),
                     ];
@@ -91,8 +65,8 @@ class RelatedContentController extends Controller
         $pager = $this->createPager(
             $this->adapter,
             $currentPage,
-            $configResolver->getParameter('admin.related_content_limit', 'eztags'),
-            $tag
+            $configResolver->getParameter('admin.related_content_limit', 'netgen_tags'),
+            $tag,
         );
 
         return $this->render(
@@ -102,7 +76,7 @@ class RelatedContentController extends Controller
                 'related_content' => $pager,
                 'filter_form' => $form->createView(),
                 'filter_applied' => $filterApplied,
-            ]
+            ],
         );
     }
 }

@@ -1,29 +1,28 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Tests\API\Repository;
+
+use Netgen\TagsBundle\API\Repository\TagsService;
 
 /**
  * Test case for Tags Service using Legacy storage class.
  */
-class TagsServiceTest extends BaseTagsServiceTest
+final class TagsServiceTest extends BaseTagsServiceTest
 {
-    public function setUp()
+    protected function setUp(): void
     {
         $this->repository = $this->getRepository();
-        $this->repository->setCurrentUser($this->getStubbedUser(14));
+        $this->repository->getPermissionResolver()->setCurrentUserReference($this->getStubbedUser(14));
         $this->tagsService = $this->getTagsService();
     }
 
-    /**
-     * @param bool $initialInitializeFromScratch
-     *
-     * @return \Netgen\TagsBundle\API\Repository\TagsService
-     */
-    protected function getTagsService($initialInitializeFromScratch = true)
+    private function getTagsService(): TagsService
     {
-        if (null === $this->tagsService) {
-            $this->tagsService = $this->getSetupFactory()->getTagsService($initialInitializeFromScratch);
-        }
+        /** @var \Netgen\TagsBundle\Tests\API\Repository\SetupFactory\Legacy $setUpFactory */
+        $setUpFactory = $this->getSetupFactory();
+        $this->tagsService = $this->tagsService ?? $setUpFactory->getTagsService();
 
         return $this->tagsService;
     }

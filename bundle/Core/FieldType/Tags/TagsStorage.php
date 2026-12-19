@@ -1,57 +1,56 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Core\FieldType\Tags;
 
-use eZ\Publish\API\Repository\Exceptions\UnauthorizedException;
-use eZ\Publish\SPI\FieldType\GatewayBasedStorage;
-use eZ\Publish\SPI\FieldType\StorageGateway;
-use eZ\Publish\SPI\Persistence\Content\Field;
-use eZ\Publish\SPI\Persistence\Content\VersionInfo;
+use Ibexa\Contracts\Core\FieldType\GatewayBasedStorage;
+use Ibexa\Contracts\Core\FieldType\StorageGateway;
+use Ibexa\Contracts\Core\Persistence\Content\Field;
+use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
+use Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException;
 use Netgen\TagsBundle\API\Repository\TagsService;
+use Netgen\TagsBundle\API\Repository\Values\Tags\Tag;
+
+use function count;
 
 /**
- * Converter for Tags field type external storage.
+ * @property \Netgen\TagsBundle\Core\FieldType\Tags\TagsStorage\Gateway $gateway
+ *
+ * @extends \Ibexa\Contracts\Core\FieldType\GatewayBasedStorage<\Netgen\TagsBundle\Core\FieldType\Tags\TagsStorage\Gateway>
  */
-class TagsStorage extends GatewayBasedStorage
+final class TagsStorage extends GatewayBasedStorage
 {
-    /**
-     * @var \Netgen\TagsBundle\API\Repository\TagsService
-     */
-    protected $tagsService;
-
-    /**
-     * Constructor.
-     *
-     * @param \eZ\Publish\SPI\FieldType\StorageGateway $gateway
-     * @param \Netgen\TagsBundle\API\Repository\TagsService $tagsService
-     */
-    public function __construct(StorageGateway $gateway, TagsService $tagsService)
-    {
+    public function __construct(
+        StorageGateway $gateway,
+        private TagsService $tagsService,
+    ) {
         parent::__construct($gateway);
-
-        $this->tagsService = $tagsService;
     }
 
-    /**
-     * Stores value for $field in an external data source.
-     *
-     * @param \eZ\Publish\SPI\Persistence\Content\VersionInfo $versionInfo
-     * @param \eZ\Publish\SPI\Persistence\Content\Field $field
-     * @param array $context
-     *
-     * @return mixed null|true
-     */
-    public function storeFieldData(VersionInfo $versionInfo, Field $field, array $context)
+    public function storeFieldData(VersionInfo $versionInfo, Field $field): ?bool
     {
         $this->gateway->deleteFieldData($versionInfo, [$field->id]);
-        if (!empty($field->value->externalData)) {
+        if (count($field->value->externalData ?? []) > 0) {
             $externalData = $field->value->externalData;
             foreach ($externalData as $key => $tag) {
                 if (!isset($tag['id'])) {
+                    $existingTagData = $this->gateway->loadTagData(
+                        $tag['parent_id'],
+                        $tag['keywords'][$tag['main_language_code']],
+                        $tag['main_language_code'],
+                    );
+
+                    if (isset($existingTagData['id'])) {
+                        $field->value->externalData[$key]['id'] = (int) $existingTagData['id'];
+
+                        continue;
+                    }
+
                     try {
                         $createdTag = $this->createTag($tag);
                         $field->value->externalData[$key]['id'] = $createdTag->id;
-                    } catch (UnauthorizedException $e) {
+                    } catch (UnauthorizedException) {
                         // If users cannot create tags, just remove it from
                         // the list of tags to be created
                         unset($field->value->externalData[$key]);
@@ -61,71 +60,35 @@ class TagsStorage extends GatewayBasedStorage
 
             $this->gateway->storeFieldData($versionInfo, $field);
         }
+
+        return null;
     }
 
-    /**
-     * Populates $field value property based on the external data.
-     *
-     * @param \eZ\Publish\SPI\Persistence\Content\VersionInfo $versionInfo
-     * @param \eZ\Publish\SPI\Persistence\Content\Field $field
-     * @param array $context
-     */
-    public function getFieldData(VersionInfo $versionInfo, Field $field, array $context)
+    public function getFieldData(VersionInfo $versionInfo, Field $field): void
     {
         $this->gateway->getFieldData($versionInfo, $field);
     }
 
-    /**
-     * Deletes field data for all $fieldIds in the version identified by
-     * $versionInfo.
-     *
-     * @param \eZ\Publish\SPI\Persistence\Content\VersionInfo $versionInfo
-     * @param array $fieldIds Array of field IDs
-     * @param array $context
-     *
-     * @return bool
-     */
-    public function deleteFieldData(VersionInfo $versionInfo, array $fieldIds, array $context)
+    public function deleteFieldData(VersionInfo $versionInfo, array $fieldIds): bool
     {
         $this->gateway->deleteFieldData($versionInfo, $fieldIds);
+
+        return true;
     }
 
-    /**
-     * Checks if field type has external data to deal with.
-     *
-     * @return bool
-     */
-    public function hasFieldData()
+    public function hasFieldData(): bool
     {
         return true;
     }
 
     /**
-     * Get index data for external data for search backend.
-     *
-     * @param \eZ\Publish\SPI\Persistence\Content\VersionInfo $versionInfo
-     * @param \eZ\Publish\SPI\Persistence\Content\Field $field
-     * @param array $context
-     *
-     * @return \eZ\Publish\SPI\Search\Field[]
-     */
-    public function getIndexData(VersionInfo $versionInfo, Field $field, array $context)
-    {
-        return false;
-    }
-
-    /**
      * Creates a tag from provided data.
-     *
-     * @param array $tagData
-     *
-     * @return \Netgen\TagsBundle\API\Repository\Values\Tags\Tag
      */
-    protected function createTag(array $tagData)
+    private function createTag(array $tagData): Tag
     {
         $tagCreateStruct = $this->tagsService->newTagCreateStruct(
             $tagData['parent_id'],
-            $tagData['main_language_code']
+            $tagData['main_language_code'],
         );
 
         foreach ($tagData['keywords'] as $languageCode => $keyword) {
@@ -133,7 +96,7 @@ class TagsStorage extends GatewayBasedStorage
         }
 
         if (isset($tagData['remote_id'])) {
-            $tagCreateStruct->remoteId = $tagData['remote_id'];
+            $tagCreateStruct->remoteId = $tagData['remote_id'] !== '' ? $tagData['remote_id'] : null;
         }
 
         if (isset($tagData['always_available'])) {

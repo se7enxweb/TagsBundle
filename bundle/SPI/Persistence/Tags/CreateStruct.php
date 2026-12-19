@@ -1,31 +1,29 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\SPI\Persistence\Tags;
 
-use eZ\Publish\SPI\Persistence\ValueObject;
+use Ibexa\Contracts\Core\Persistence\ValueObject;
 
 /**
  * This class represents a value for creating a tag.
  */
-class CreateStruct extends ValueObject
+final class CreateStruct extends ValueObject
 {
     /**
      * The ID of the parent tag under which the new tag should be created.
      *
      * @required
-     *
-     * @var mixed
      */
-    public $parentTagId;
+    public int $parentTagId;
 
     /**
      * The main language code for the tag.
      *
      * @required
-     *
-     * @var string
      */
-    public $mainLanguageCode;
+    public string $mainLanguageCode;
 
     /**
      * Tag keywords in the target languages
@@ -35,19 +33,15 @@ class CreateStruct extends ValueObject
      *
      * @var string[]
      */
-    public $keywords;
+    public array $keywords;
 
     /**
      * A global unique ID of the tag.
-     *
-     * @var string
      */
-    public $remoteId;
+    public ?string $remoteId;
 
     /**
      * Indicates if the tag is shown in the main language if it's not present in an other requested language.
-     *
-     * @var bool
      */
-    public $alwaysAvailable;
+    public ?bool $alwaysAvailable;
 }

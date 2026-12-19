@@ -1,40 +1,23 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Validator;
 
-use eZ\Publish\API\Repository\Exceptions\NotFoundException;
-use eZ\Publish\API\Repository\LanguageService;
+use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
+use Ibexa\Contracts\Core\Repository\LanguageService;
 use Netgen\TagsBundle\Validator\Constraints\Language;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\ConstraintValidator;
 use Symfony\Component\Validator\Exception\UnexpectedTypeException;
 
-class LanguageValidator extends ConstraintValidator
+final class LanguageValidator extends ConstraintValidator
 {
-    /**
-     * @var \eZ\Publish\API\Repository\LanguageService
-     */
-    protected $languageService;
+    public function __construct(
+        private LanguageService $languageService,
+    ) {}
 
-    /**
-     * LanguageValidator constructor.
-     *
-     * @param \eZ\Publish\API\Repository\LanguageService $languageService
-     */
-    public function __construct(LanguageService $languageService)
-    {
-        $this->languageService = $languageService;
-    }
-
-    /**
-     * Checks if the passed value is valid.
-     *
-     * @param mixed $value The value that should be validated
-     * @param \Symfony\Component\Validator\Constraint $constraint The constraint for the validation
-     *
-     * @throws \Symfony\Component\Validator\Exception\UnexpectedTypeException If the type is unexpected
-     */
-    public function validate($value, Constraint $constraint)
+    public function validate(mixed $value, Constraint $constraint): void
     {
         if ($value === null) {
             return;
@@ -43,13 +26,13 @@ class LanguageValidator extends ConstraintValidator
         if (!$constraint instanceof Language) {
             throw new UnexpectedTypeException(
                 $constraint,
-                Language::class
+                Language::class,
             );
         }
 
         try {
             $this->languageService->loadLanguage($value);
-        } catch (NotFoundException $e) {
+        } catch (NotFoundException) {
             $this->context->buildViolation($constraint->message)
                 ->setParameter('%languageCode%', $value)
                 ->addViolation();

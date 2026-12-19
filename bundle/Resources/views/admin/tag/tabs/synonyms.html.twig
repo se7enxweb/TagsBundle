@@ -1,4 +1,4 @@
-{% trans_default_domain 'eztags_admin' %}
+{% trans_default_domain 'netgen_tags_admin' %}
 
 {% if synonyms is not empty %}
     <table>
@@ -13,7 +13,7 @@
             {% for synonym in synonyms %}
                 <tr>
                     <td>{{ synonym.id }}</td>
-                    <td><a href="{{ path('netgen_tags_admin_tag_show', {'tagId': synonym.id}) }}">{{ netgen_tags_tag_keyword(synonym) }}</a></td>
+                    <td><a href="{{ path('netgen_tags_admin_tag_show', {'tagId': synonym.id}) }}">{{ synonym.keyword }}</a></td>
                     <td>{{ synonym.modificationDate|date }}</td>
                 </tr>
             {% endfor %}

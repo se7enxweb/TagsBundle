@@ -1,14 +1,21 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Core\Search\RelatedContent;
 
-use eZ\Publish\API\Repository\Values\Content\Query;
-use eZ\Publish\API\Repository\Values\Content\Query\SortClause;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause;
 use Netgen\TagsBundle\API\Repository\Values\Content\Query\SortClause\ContentTypeId;
 
-class SortClauseMapper
+use function in_array;
+
+final class SortClauseMapper
 {
-    private static $allowedSortOptions = [
+    /**
+     * @var string[]
+     */
+    private static array $allowedSortOptions = [
         'content_id_ascending',
         'content_id_descending',
         'name_ascending',
@@ -20,11 +27,9 @@ class SortClauseMapper
     ];
 
     /**
-     * Returns allowed sort options;.
-     *
-     * @return array
+     * Returns allowed sort options.
      */
-    public function getSortOptions()
+    public function getSortOptions(): array
     {
         return self::$allowedSortOptions;
     }
@@ -32,11 +37,11 @@ class SortClauseMapper
     /**
      * Maps given sort options to corresponding SortClause objects, if supported.
      *
-     * @param array $sortOptions
+     * @param string[] $sortOptions
      *
-     * @return \eZ\Publish\API\Repository\Values\Content\Query\SortClause[]
+     * @return \Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause[]
      */
-    public function mapSortClauses(array $sortOptions)
+    public function mapSortClauses(array $sortOptions): array
     {
         $sortClauses = [];
 
@@ -53,31 +58,18 @@ class SortClauseMapper
 
     /**
      * Maps given sort option to corresponding SortClause, if supported.
-     *
-     * @param string $sortOption
-     *
-     * @return \eZ\Publish\API\Repository\Values\Content\Query\SortClause
      */
-    private function mapSortClause($sortOption)
+    private function mapSortClause(string $sortOption): SortClause
     {
-        switch ($sortOption) {
-            case 'content_id_ascending':
-                return new SortClause\ContentId(Query::SORT_ASC);
-            case 'content_id_desc':
-                return new SortClause\ContentId(Query::SORT_DESC);
-            case 'name_ascending':
-                return new SortClause\ContentName(Query::SORT_ASC);
-            case 'name_descending':
-                return new SortClause\ContentName(Query::SORT_DESC);
-            case 'content_type_id_ascending':
-                return new ContentTypeId(Query::SORT_ASC);
-            case 'content_type_id_descending':
-                return new ContentTypeId(Query::SORT_DESC);
-            case 'date_modified_ascending':
-                return new SortClause\DateModified(Query::SORT_ASC);
-            case 'date_modified_descending':
-            default:
-                return new SortClause\DateModified(Query::SORT_DESC);
-        }
+        return match ($sortOption) {
+            'content_id_ascending' => new SortClause\ContentId(Query::SORT_ASC),
+            'content_id_desc' => new SortClause\ContentId(Query::SORT_DESC),
+            'name_ascending' => new SortClause\ContentName(Query::SORT_ASC),
+            'name_descending' => new SortClause\ContentName(Query::SORT_DESC),
+            'content_type_id_ascending' => new ContentTypeId(Query::SORT_ASC),
+            'content_type_id_descending' => new ContentTypeId(Query::SORT_DESC),
+            'date_modified_ascending' => new SortClause\DateModified(Query::SORT_ASC),
+            default => new SortClause\DateModified(Query::SORT_DESC),
+        };
     }
 }

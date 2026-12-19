@@ -1,8 +1,8 @@
-{% extends eztags_admin.pageLayoutTemplate %}
+{% extends netgen_tags_admin.pageLayoutTemplate %}
 
-{% trans_default_domain 'eztags_admin' %}
+{% trans_default_domain 'netgen_tags_admin' %}
 
-{% form_theme form '@NetgenTags/form/eztags.html.twig' %}
+{% form_theme form '@NetgenTags/form/tags.html.twig' %}
 
 {% block content %}
     <h2 class="tag-title">{{ 'tag.copy_tags.title'|trans }}</h2>
@@ -20,7 +20,7 @@
                     <tr>
                         <td>
                             <input type="hidden" name="Tags[]" value="{{ tag.id }}"/>
-                            {% if parentTag is not null %}{{ netgen_tags_tag_keyword(parentTag) }} / {% endif %}{{ netgen_tags_tag_keyword(tag) }}
+                            {% if parentTag is not null %}{{ parentTag.keyword }} / {% endif %}{{ tag.keyword }}
                         </td>
                     </tr>
                 {% endfor %}

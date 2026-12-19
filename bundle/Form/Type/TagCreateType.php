@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Form\Type;
 
 use Netgen\TagsBundle\API\Repository\Values\Tags\TagCreateStruct;
@@ -7,12 +9,9 @@ use Netgen\TagsBundle\Validator\Constraints\Structs\TagCreateStruct as TagCreate
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
-class TagCreateType extends AbstractType
+final class TagCreateType extends AbstractType
 {
-    /**
-     * {@inheritdoc}
-     */
-    public function configureOptions(OptionsResolver $resolver)
+    public function configureOptions(OptionsResolver $resolver): void
     {
         parent::configureOptions($resolver);
 
@@ -23,14 +22,11 @@ class TagCreateType extends AbstractType
                     'constraints' => [
                         new TagCreateStructConstraint(),
                     ],
-                ]
+                ],
             );
     }
 
-    /**
-     * {@inheritdoc}
-     */
-    public function buildForm(FormBuilderInterface $builder, array $options)
+    public function buildForm(FormBuilderInterface $builder, array $options): void
     {
         $builder->add(
             'parentTagId',
@@ -39,15 +35,12 @@ class TagCreateType extends AbstractType
                 'label' => 'tag.parent_tag',
                 // Disable constraints specified in TagTreeType, since
                 // they are validated in TagCreateStructConstraint
-                'constraints' => null,
-            ]
+                'constraints' => [],
+            ],
         );
     }
 
-    /**
-     * {@inheritdoc}
-     */
-    public function getParent()
+    public function getParent(): string
     {
         return TagType::class;
     }

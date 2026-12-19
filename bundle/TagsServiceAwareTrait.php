@@ -1,22 +1,16 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle;
 
 use Netgen\TagsBundle\API\Repository\TagsService;
 
 trait TagsServiceAwareTrait
 {
-    /**
-     * @var \Netgen\TagsBundle\API\Repository\TagsService
-     */
-    protected $tagsService;
+    protected TagsService $tagsService;
 
-    /**
-     * Sets the tags service.
-     *
-     * @param \Netgen\TagsBundle\API\Repository\TagsService $tagsService
-     */
-    public function setTagsService(TagsService $tagsService)
+    public function setTagsService(TagsService $tagsService): void
     {
         $this->tagsService = $tagsService;
     }

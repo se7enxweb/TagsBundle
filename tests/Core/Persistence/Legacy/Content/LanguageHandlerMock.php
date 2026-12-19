@@ -1,17 +1,27 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Tests\Core\Persistence\Legacy\Content;
 
-use eZ\Publish\SPI\Persistence\Content\Language;
-use eZ\Publish\SPI\Persistence\Content\Language\Handler as LanguageHandler;
+use Generator;
+use Ibexa\Contracts\Core\Persistence\Content\Language;
+use Ibexa\Contracts\Core\Persistence\Content\Language\Handler as LanguageHandler;
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+
+use function array_values;
+use function iterator_to_array;
 
 /**
  * Simple mock provider for a Language\Handler.
  */
-class LanguageHandlerMock
+final class LanguageHandlerMock
 {
-    protected $languages = [];
+    /**
+     * @var \Ibexa\Contracts\Core\Persistence\Content\Language[]
+     */
+    private array $languages = [];
 
     public function __construct()
     {
@@ -20,76 +30,68 @@ class LanguageHandlerMock
                 'id' => 2,
                 'languageCode' => 'eng-US',
                 'name' => 'English (American)',
-            ]
+            ],
         );
         $this->languages['ger-DE'] = new Language(
             [
                 'id' => 4,
                 'languageCode' => 'ger-DE',
                 'name' => 'German',
-            ]
+            ],
         );
         $this->languages['eng-GB'] = new Language(
             [
                 'id' => 8,
                 'languageCode' => 'eng-GB',
                 'name' => 'English (United Kingdom)',
-            ]
+            ],
         );
     }
 
-    public function __invoke(TestCase $testCase)
+    public function __invoke(TestCase $testCase): MockObject&LanguageHandler
     {
         $mock = $testCase->getMockBuilder(LanguageHandler::class)
             ->disableOriginalConstructor()
             ->getMock();
 
-        $mock->expects($testCase::any())
+        $mock
             ->method('load')
-            ->will(
-                $testCase::returnValueMap(
-                    [
-                        [2, $this->languages['eng-US']],
-                        [4, $this->languages['ger-DE']],
-                        [8, $this->languages['eng-GB']],
-                        ['2', $this->languages['eng-US']],
-                        ['4', $this->languages['ger-DE']],
-                        ['8', $this->languages['eng-GB']],
-                    ]
-                )
+            ->willReturnMap(
+                [
+                    [2, $this->languages['eng-US']],
+                    [4, $this->languages['ger-DE']],
+                    [8, $this->languages['eng-GB']],
+                    ['2', $this->languages['eng-US']],
+                    ['4', $this->languages['ger-DE']],
+                    ['8', $this->languages['eng-GB']],
+                ],
             );
 
-        $mock->expects($testCase::any())
+        $mock
             ->method('loadByLanguageCode')
-            ->will(
-                $testCase::returnValueMap(
-                    [
-                        ['eng-US', $this->languages['eng-US']],
-                        ['ger-DE', $this->languages['ger-DE']],
-                        ['eng-GB', $this->languages['eng-GB']],
-                    ]
-                )
+            ->willReturnMap(
+                [
+                    ['eng-US', $this->languages['eng-US']],
+                    ['ger-DE', $this->languages['ger-DE']],
+                    ['eng-GB', $this->languages['eng-GB']],
+                ],
             );
 
-        $mock->expects($testCase::any())
+        $mock
             ->method('loadListByLanguageCodes')
-            ->will(
-                $testCase::returnCallback(
-                    function (array $languageCodes) {
-                        return iterator_to_array(
-                            (function () use ($languageCodes) {
-                                foreach ($languageCodes as $languageCode) {
-                                    yield $languageCode => $this->languages[$languageCode];
-                                }
-                            })()
-                        );
-                    }
-                )
+            ->willReturnCallback(
+                fn (array $languageCodes): array => iterator_to_array(
+                    (function () use ($languageCodes): Generator {
+                        foreach ($languageCodes as $languageCode) {
+                            yield $languageCode => $this->languages[$languageCode];
+                        }
+                    })(),
+                ),
             );
 
-        $mock->expects($testCase::any())
+        $mock
             ->method('loadAll')
-            ->will($testCase::returnValue(array_values($this->languages)));
+            ->willReturn(array_values($this->languages));
 
         return $mock;
     }

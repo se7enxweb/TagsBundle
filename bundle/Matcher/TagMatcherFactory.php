@@ -1,79 +1,59 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Matcher;
 
-use eZ\Publish\API\Repository\Repository;
-use eZ\Publish\Core\Helper\TranslationHelper;
-use eZ\Publish\Core\MVC\Symfony\Matcher\ClassNameMatcherFactory;
-use eZ\Publish\Core\MVC\Symfony\Matcher\ViewMatcherInterface;
+use Ibexa\Contracts\Core\Repository\Repository;
+use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
+use Ibexa\Core\MVC\Symfony\Matcher\ClassNameMatcherFactory;
+use Ibexa\Core\MVC\Symfony\Matcher\ViewMatcherInterface;
+use Ibexa\Core\MVC\Symfony\View\View;
 use InvalidArgumentException;
 use Netgen\TagsBundle\API\Repository\TagsService;
-use Netgen\TagsBundle\Matcher\Tag\MultipleValued;
 use Netgen\TagsBundle\TagsServiceAwareInterface;
-use Symfony\Component\DependencyInjection\ContainerAwareTrait;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
-class TagMatcherFactory extends ClassNameMatcherFactory
+final class TagMatcherFactory extends ClassNameMatcherFactory
 {
-    use ContainerAwareTrait;
-
-    /**
-     * @var \Netgen\TagsBundle\API\Repository\TagsService
-     */
-    protected $tagsService;
-
-    /**
-     * @var \eZ\Publish\Core\Helper\TranslationHelper
-     */
-    protected $translationHelper;
-
-    /**
-     * Constructor.
-     *
-     * @param \Netgen\TagsBundle\API\Repository\TagsService $tagsService
-     * @param \eZ\Publish\Core\Helper\TranslationHelper $translationHelper
-     * @param \eZ\Publish\API\Repository\Repository $repository
-     */
     public function __construct(
-        TagsService $tagsService,
-        TranslationHelper $translationHelper,
-        Repository $repository
+        Repository $repository,
+        private TagsService $tagsService,
+        private ConfigResolverInterface $configResolver,
+        private ContainerInterface $container,
     ) {
-        $this->tagsService = $tagsService;
-        $this->translationHelper = $translationHelper;
-
         parent::__construct($repository, 'Netgen\TagsBundle\Matcher\Tag');
     }
 
-    /**
-     * Returns the matcher object.
-     *
-     * @param string $matcherIdentifier the matcher class.
-     *        If it begins with a '\' it means it's a fully qualified class name,
-     *        otherwise it is relative to provided namespace (if available)
-     *
-     * @throws \InvalidArgumentException If no matcher could be found
-     *
-     * @return \eZ\Publish\Core\MVC\Symfony\Matcher\ViewMatcherInterface
-     */
-    protected function getMatcher($matcherIdentifier)
+    public function match(View $view): ?array
+    {
+        $this->setMatchConfig($this->configResolver->getParameter('tag_view_match', 'netgen_tags'));
+
+        return parent::match($view);
+    }
+
+    protected function getMatcher($matcherIdentifier): ViewMatcherInterface
     {
         if ($this->container->has($matcherIdentifier)) {
-            return $this->container->get($matcherIdentifier);
+            $matcher = $this->container->get($matcherIdentifier);
+            if ($matcher instanceof ViewMatcherInterface) {
+                return $matcher;
+            }
+
+            throw new InvalidArgumentException(
+                'Matcher for tags must implement ' . ViewMatcherInterface::class . '.',
+            );
         }
 
         $matcher = parent::getMatcher($matcherIdentifier);
         if (!$matcher instanceof ViewMatcherInterface) {
             throw new InvalidArgumentException(
-                'Matcher for tags must implement ' . ViewMatcherInterface::class . '.'
+                'Matcher for tags must implement ' . ViewMatcherInterface::class . '.',
             );
         }
 
         if ($matcher instanceof TagsServiceAwareInterface) {
             $matcher->setTagsService($this->tagsService);
-        }
-
-        if ($matcher instanceof MultipleValued) {
-            $matcher->setTranslationHelper($this->translationHelper);
         }
 
         return $matcher;

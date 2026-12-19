@@ -1,915 +1,745 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway;
 
-use eZ\Publish\Core\Base\Exceptions\NotFoundException;
-use eZ\Publish\Core\Persistence\Database\DatabaseHandler;
-use eZ\Publish\Core\Persistence\Legacy\Content\Language\MaskGenerator as LanguageMaskGenerator;
-use eZ\Publish\SPI\Persistence\Content\Language\Handler as LanguageHandler;
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Query\QueryBuilder;
+use Doctrine\DBAL\Types\Types;
+use Ibexa\Contracts\Core\Persistence\Content\Language\Handler as LanguageHandler;
+use Ibexa\Core\Base\Exceptions\NotFoundException;
+use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator as LanguageMaskGenerator;
 use Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway;
 use Netgen\TagsBundle\SPI\Persistence\Tags\CreateStruct;
 use Netgen\TagsBundle\SPI\Persistence\Tags\SynonymCreateStruct;
 use Netgen\TagsBundle\SPI\Persistence\Tags\UpdateStruct;
-use PDO;
 
-class DoctrineDatabase extends Gateway
+use function array_keys;
+use function array_map;
+use function array_pop;
+use function array_slice;
+use function count;
+use function explode;
+use function implode;
+use function is_array;
+use function is_bool;
+use function max;
+use function mb_strtolower;
+use function mb_substr_count;
+use function mb_trim;
+use function str_replace;
+use function time;
+
+use const PHP_INT_MAX;
+
+final class DoctrineDatabase extends Gateway
 {
-    /**
-     * Database handler.
-     *
-     * @var \eZ\Publish\Core\Persistence\Database\DatabaseHandler
-     */
-    protected $handler;
+    public function __construct(
+        private Connection $connection,
+        private LanguageHandler $languageHandler,
+        private LanguageMaskGenerator $languageMaskGenerator,
+    ) {}
 
-    /**
-     * Caching language handler.
-     *
-     * @var \eZ\Publish\SPI\Persistence\Content\Language\Handler
-     */
-    protected $languageHandler;
-
-    /**
-     * Language mask generator.
-     *
-     * @var \eZ\Publish\Core\Persistence\Legacy\Content\Language\MaskGenerator
-     */
-    protected $languageMaskGenerator;
-
-    /**
-     * Constructor.
-     *
-     * @param \eZ\Publish\Core\Persistence\Database\DatabaseHandler $handler
-     * @param \eZ\Publish\SPI\Persistence\Content\Language\Handler $languageHandler
-     * @param \eZ\Publish\Core\Persistence\Legacy\Content\Language\MaskGenerator $languageMaskGenerator
-     */
-    public function __construct(DatabaseHandler $handler, LanguageHandler $languageHandler, LanguageMaskGenerator $languageMaskGenerator)
+    public function getBasicTagData(int $tagId): array
     {
-        $this->handler = $handler;
-        $this->languageHandler = $languageHandler;
-        $this->languageMaskGenerator = $languageMaskGenerator;
-    }
-
-    /**
-     * Returns an array with basic tag data.
-     *
-     * @param mixed $tagId
-     *
-     * @throws \eZ\Publish\Core\Base\Exceptions\NotFoundException
-     *
-     * @return array
-     */
-    public function getBasicTagData($tagId)
-    {
-        $query = $this->handler->createSelectQuery();
+        $query = $this->connection->createQueryBuilder();
         $query
             ->select('*')
-            ->from($this->handler->quoteTable('eztags'))
+            ->from('eztags')
             ->where(
-                $query->expr->eq(
-                    $this->handler->quoteColumn('id'),
-                    $query->bindValue($tagId, null, PDO::PARAM_INT)
-                )
-            );
+                $query->expr()->eq('id', ':id'),
+            )->setParameter('id', $tagId, Types::INTEGER);
 
-        $statement = $query->prepare();
-        $statement->execute();
+        $row = $query->executeQuery()->fetchAssociative();
 
-        if ($row = $statement->fetch(PDO::FETCH_ASSOC)) {
+        if (is_array($row)) {
             return $row;
         }
 
         throw new NotFoundException('tag', $tagId);
     }
 
-    /**
-     * Returns an array with basic tag data by remote ID.
-     *
-     * @param string $remoteId
-     *
-     * @throws \eZ\Publish\Core\Base\Exceptions\NotFoundException
-     *
-     * @return array
-     */
-    public function getBasicTagDataByRemoteId($remoteId)
+    public function getBasicTagDataByRemoteId(string $remoteId): array
     {
-        $query = $this->handler->createSelectQuery();
+        $query = $this->connection->createQueryBuilder();
         $query
             ->select('*')
-            ->from($this->handler->quoteTable('eztags'))
+            ->from('eztags')
             ->where(
-                $query->expr->eq(
-                    $this->handler->quoteColumn('remote_id'),
-                    $query->bindValue($remoteId, null, PDO::PARAM_STR)
-                )
-            );
+                $query->expr()->eq(
+                    'remote_id',
+                    ':remote_id',
+                ),
+            )->setParameter('remote_id', $remoteId, Types::STRING);
 
-        $statement = $query->prepare();
-        $statement->execute();
+        $row = $query->executeQuery()->fetchAssociative();
 
-        if ($row = $statement->fetch(PDO::FETCH_ASSOC)) {
+        if (is_array($row)) {
             return $row;
         }
 
         throw new NotFoundException('tag', $remoteId);
     }
 
-    /**
-     * Returns an array with full tag data.
-     *
-     * @param mixed $tagId
-     * @param string[] $translations
-     * @param bool $useAlwaysAvailable
-     *
-     * @return array
-     */
-    public function getFullTagData($tagId, array $translations = null, $useAlwaysAvailable = true)
+    public function getFullTagData(int $tagId, ?array $translations = null, bool $useAlwaysAvailable = true): array
     {
         $query = $this->createTagFindQuery($translations, $useAlwaysAvailable);
-        $query->where(
-            $query->expr->eq(
-                $this->handler->quoteColumn('id', 'eztags'),
-                $query->bindValue($tagId, null, PDO::PARAM_INT)
-            )
-        );
-
-        $statement = $query->prepare();
-        $statement->execute();
-
-        return $statement->fetchAll(PDO::FETCH_ASSOC);
-    }
-
-    /**
-     * Returns an array with full tag data for the tag with $remoteId.
-     *
-     * @param string $remoteId
-     * @param string[] $translations
-     * @param bool $useAlwaysAvailable
-     *
-     * @return array
-     */
-    public function getFullTagDataByRemoteId($remoteId, array $translations = null, $useAlwaysAvailable = true)
-    {
-        $query = $this->createTagFindQuery($translations, $useAlwaysAvailable);
-        $query->where(
-            $query->expr->eq(
-                $this->handler->quoteColumn('remote_id', 'eztags'),
-                $query->bindValue($remoteId, null, PDO::PARAM_STR)
-            )
-        );
-
-        $statement = $query->prepare();
-        $statement->execute();
-
-        return $statement->fetchAll(PDO::FETCH_ASSOC);
-    }
-
-    /**
-     * Returns an array with full tag data for the tag with $parentId parent ID and $keyword keyword.
-     *
-     * @param string $keyword
-     * @param string $parentId
-     * @param string[] $translations
-     * @param bool $useAlwaysAvailable
-     *
-     * @return array
-     */
-    public function getFullTagDataByKeywordAndParentId($keyword, $parentId, array $translations = null, $useAlwaysAvailable = true)
-    {
-        $query = $this->createTagFindQuery($translations, $useAlwaysAvailable);
-        $query->where(
-            $query->expr->eq(
-                $this->handler->quoteColumn('keyword', 'eztags_keyword'),
-                $query->bindValue($keyword, null, PDO::PARAM_STR)
+        $query->andWhere(
+            $query->expr()->eq(
+                'eztags.id',
+                ':id',
             ),
-            $query->expr->eq(
-                $this->handler->quoteColumn('parent_id', 'eztags'),
-                $query->bindValue($parentId, null, PDO::PARAM_INT)
-            )
-        );
+        )->setParameter('id', $tagId, Types::INTEGER);
 
-        $statement = $query->prepare();
-        $statement->execute();
-
-        return $statement->fetchAll(PDO::FETCH_ASSOC);
+        return $query->executeQuery()->fetchAllAssociative();
     }
 
-    /**
-     * Returns data for the first level children of the tag identified by given $tagId.
-     *
-     * @param mixed $tagId
-     * @param int $offset The start offset for paging
-     * @param int $limit The number of tags returned. If $limit = -1 all children starting at $offset are returned
-     * @param string[] $translations
-     * @param bool $useAlwaysAvailable
-     *
-     * @return array
-     */
-    public function getChildren($tagId, $offset = 0, $limit = -1, array $translations = null, $useAlwaysAvailable = true)
+    public function getFullTagDataByRemoteId(string $remoteId, ?array $translations = null, bool $useAlwaysAvailable = true): array
+    {
+        $query = $this->createTagFindQuery($translations, $useAlwaysAvailable);
+        $query->andWhere(
+            $query->expr()->eq(
+                'eztags.remote_id',
+                ':remote_id',
+            ),
+        )
+        ->setParameter('remote_id', $remoteId, Types::STRING);
+
+        return $query->executeQuery()->fetchAllAssociative();
+    }
+
+    public function getFullTagDataByKeywordAndParentId(string $keyword, int $parentId, ?array $translations = null, bool $useAlwaysAvailable = true): array
+    {
+        $query = $this->createTagFindQuery($translations, $useAlwaysAvailable);
+        $query->andWhere(
+            $query->expr()->eq(
+                'eztags_keyword.keyword',
+                ':keyword',
+            ),
+            $query->expr()->eq(
+                'eztags.parent_id',
+                ':parent_id',
+            ),
+        )->setParameter('keyword', $keyword, Types::STRING)
+        ->setParameter('parent_id', $parentId, Types::INTEGER);
+
+        return $query->executeQuery()->fetchAllAssociative();
+    }
+
+    public function getChildren(int $tagId, int $offset = 0, int $limit = -1, ?array $translations = null, bool $useAlwaysAvailable = true): array
     {
         $tagIdsQuery = $this->createTagIdsQuery($translations, $useAlwaysAvailable);
-        $tagIdsQuery->where(
-            $tagIdsQuery->expr->lAnd(
-                $tagIdsQuery->expr->eq(
-                    $this->handler->quoteColumn('parent_id', 'eztags'),
-                    $tagIdsQuery->bindValue($tagId, null, PDO::PARAM_INT)
+        $tagIdsQuery->andWhere(
+            $tagIdsQuery->expr()->and(
+                $tagIdsQuery->expr()->eq(
+                    'eztags.parent_id',
+                    ':parent_id',
                 ),
-                $tagIdsQuery->expr->eq($this->handler->quoteColumn('main_tag_id', 'eztags'), 0)
-            )
-        )
-        ->orderBy(
-            $this->handler->quoteColumn('keyword', 'eztags'),
-            $tagIdsQuery::ASC
-        )
-        ->limit($limit > 0 ? $limit : PHP_INT_MAX, $offset);
-
-        $statement = $tagIdsQuery->prepare();
-        $statement->execute();
+                $tagIdsQuery->expr()->eq('eztags.main_tag_id', 0),
+            ),
+        )->setParameter('parent_id', $tagId, Types::INTEGER)
+        ->orderBy('eztags.keyword', 'ASC')
+        ->setFirstResult($offset)
+        ->setMaxResults($limit > 0 ? $limit : PHP_INT_MAX);
 
         $tagIds = array_map(
-            static function (array $row) {
-                return (int) $row['id'];
-            },
-            $statement->fetchAll(PDO::FETCH_ASSOC)
+            static fn (array $row): int => (int) $row['id'],
+            $tagIdsQuery->executeQuery()->fetchAllAssociative(),
         );
 
-        if (empty($tagIds)) {
+        if (count($tagIds) === 0) {
             return [];
         }
 
         $query = $this->createTagFindQuery($translations, $useAlwaysAvailable);
-        $query->where(
-            $query->expr->in(
-                $this->handler->quoteColumn('id', 'eztags'),
-                $tagIds
-            )
+        $query->andWhere(
+            $query->expr()->in(
+                'eztags.id',
+                [':id'],
+            ),
         )
-        ->orderBy(
-            $this->handler->quoteColumn('keyword', 'eztags_keyword'),
-            $query::ASC
-        );
+        ->setParameter('id', $tagIds, ArrayParameterType::INTEGER)
+        ->orderBy('eztags_keyword.keyword', 'ASC');
 
-        $statement = $query->prepare();
-        $statement->execute();
-
-        return $statement->fetchAll(PDO::FETCH_ASSOC);
+        return $query->executeQuery()->fetchAllAssociative();
     }
 
     /**
-     * Returns how many tags exist below tag identified by $tagId.
-     *
-     * @param mixed $tagId
-     * @param string[] $translations
-     * @param bool $useAlwaysAvailable
-     *
-     * @return int
+     * @return int<0, max>
      */
-    public function getChildrenCount($tagId, array $translations = null, $useAlwaysAvailable = true)
+    public function getChildrenCount(int $tagId, ?array $translations = null, bool $useAlwaysAvailable = true): int
     {
         $query = $this->createTagCountQuery($translations, $useAlwaysAvailable);
-        $query->where(
-            $query->expr->lAnd(
-                $query->expr->eq(
-                    $this->handler->quoteColumn('parent_id', 'eztags'),
-                    $query->bindValue($tagId, null, PDO::PARAM_INT)
+        $query->andWhere(
+            $query->expr()->and(
+                $query->expr()->eq(
+                    'eztags.parent_id',
+                    ':parent_id',
                 ),
-                $query->expr->eq($this->handler->quoteColumn('main_tag_id', 'eztags'), 0)
-            )
-        );
+                $query->expr()->eq('eztags.main_tag_id', 0),
+            ),
+        )->setParameter('parent_id', $tagId, Types::INTEGER);
 
-        $statement = $query->prepare();
-        $statement->execute();
+        $rows = $query->executeQuery()->fetchAllAssociative();
 
-        $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
-
-        return (int) $rows[0]['count'];
+        return max(0, (int) $rows[0]['count']);
     }
 
-    /**
-     * Returns data for tags identified by given $keyword.
-     *
-     * @param string $keyword
-     * @param string $translation
-     * @param bool $useAlwaysAvailable
-     * @param bool $exactMatch
-     * @param int $offset The start offset for paging
-     * @param int $limit The number of tags returned. If $limit = -1 all tags starting at $offset are returned
-     *
-     * @return array
-     */
-    public function getTagsByKeyword($keyword, $translation, $useAlwaysAvailable = true, $exactMatch = true, $offset = 0, $limit = -1)
+    public function getTagsByKeyword(string $keyword, string $translation, bool $useAlwaysAvailable = true, bool $exactMatch = true, int $offset = 0, int $limit = -1): array
     {
         $tagIdsQuery = $this->createTagIdsQuery([$translation], $useAlwaysAvailable);
-        $tagIdsQuery->where(
-            $exactMatch ?
-                $tagIdsQuery->expr->eq(
-                    $this->handler->quoteColumn('keyword', 'eztags_keyword'),
-                    $tagIdsQuery->bindValue($keyword, null, PDO::PARAM_STR)
-                ) :
-                $tagIdsQuery->expr->like(
-                    $this->handler->quoteColumn('keyword', 'eztags_keyword'),
-                    $tagIdsQuery->bindValue($keyword . '%', null, PDO::PARAM_STR)
+
+        $tagIdsQuery->andWhere(
+            $exactMatch
+                ? $tagIdsQuery->expr()->eq(
+                    'eztags_keyword.keyword',
+                    ':keyword',
                 )
+                : $tagIdsQuery->expr()->like(
+                    'LOWER(eztags_keyword.keyword)',
+                    ':keyword',
+                ),
         );
 
-        $tagIdsQuery->limit($limit > 0 ? $limit : PHP_INT_MAX, $offset);
+        $exactMatch
+            ? $tagIdsQuery->setParameter('keyword', $keyword, Types::STRING)
+            : $tagIdsQuery->setParameter('keyword', mb_strtolower($keyword) . '%', Types::STRING);
 
-        $statement = $tagIdsQuery->prepare();
-        $statement->execute();
+        $tagIdsQuery
+            ->setFirstResult($offset)
+            ->setMaxResults($limit > 0 ? $limit : PHP_INT_MAX);
 
         $tagIds = array_map(
-            static function (array $row) {
-                return (int) $row['id'];
-            },
-            $statement->fetchAll(PDO::FETCH_ASSOC)
+            static fn (array $row): int => (int) $row['id'],
+            $tagIdsQuery->executeQuery()->fetchAllAssociative(),
         );
 
-        if (empty($tagIds)) {
+        if (count($tagIds) === 0) {
             return [];
         }
 
         $query = $this->createTagFindQuery([$translation], $useAlwaysAvailable);
 
-        $query->where(
-            $query->expr->in(
-                $this->handler->quoteColumn('id', 'eztags'),
-                $tagIds
-            )
-        );
+        $query->andWhere(
+            $query->expr()->in(
+                'eztags.id',
+                [':id'],
+            ),
+        )->setParameter('id', $tagIds, ArrayParameterType::INTEGER);
 
-        $query->orderBy(
-            $this->handler->quoteColumn('keyword', 'eztags_keyword'),
-            $query::ASC
-        );
+        $query->orderBy('eztags_keyword.keyword', 'ASC');
 
-        $statement = $query->prepare();
-        $statement->execute();
-
-        return $statement->fetchAll(PDO::FETCH_ASSOC);
+        return $query->executeQuery()->fetchAllAssociative();
     }
 
     /**
-     * Returns how many tags exist with $keyword.
-     *
-     * @param string $keyword
-     * @param string $translation
-     * @param bool $useAlwaysAvailable
-     * @param bool $exactMatch
-     *
-     * @return int
+     * @return int<0, max>
      */
-    public function getTagsByKeywordCount($keyword, $translation, $useAlwaysAvailable = true, $exactMatch = true)
+    public function getTagsByKeywordCount(string $keyword, string $translation, bool $useAlwaysAvailable = true, bool $exactMatch = true): int
     {
         $query = $this->createTagCountQuery([$translation, $useAlwaysAvailable]);
 
-        $query->where(
-            $exactMatch ?
-                $query->expr->eq(
-                    $this->handler->quoteColumn('keyword', 'eztags_keyword'),
-                    $query->bindValue($keyword, null, PDO::PARAM_STR)
-                ) :
-                $query->expr->like(
-                    $this->handler->quoteColumn('keyword', 'eztags_keyword'),
-                    $query->bindValue($keyword . '%', null, PDO::PARAM_STR)
+        $query->andWhere(
+            $exactMatch
+                ? $query->expr()->eq(
+                    'eztags_keyword.keyword',
+                    ':keyword',
                 )
+                : $query->expr()->like(
+                    'LOWER(eztags_keyword.keyword)',
+                    ':keyword',
+                ),
         );
 
-        $statement = $query->prepare();
-        $statement->execute();
+        $exactMatch
+            ? $query->setParameter('keyword', $keyword, Types::STRING)
+            : $query->setParameter('keyword', mb_strtolower($keyword) . '%', Types::STRING);
 
-        $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
+        $rows = $query->executeQuery()->fetchAllAssociative();
 
-        return (int) $rows[0]['count'];
+        return max(0, (int) $rows[0]['count']);
     }
 
-    /**
-     * Returns data for synonyms of the tag identified by given $tagId.
-     *
-     * @param mixed $tagId
-     * @param int $offset The start offset for paging
-     * @param int $limit The number of tags returned. If $limit = -1 all synonyms starting at $offset are returned
-     * @param string[] $translations
-     * @param bool $useAlwaysAvailable
-     *
-     * @return array
-     */
-    public function getSynonyms($tagId, $offset = 0, $limit = -1, array $translations = null, $useAlwaysAvailable = true)
+    public function getSynonyms(int $tagId, int $offset = 0, int $limit = -1, ?array $translations = null, bool $useAlwaysAvailable = true): array
     {
         $tagIdsQuery = $this->createTagIdsQuery($translations, $useAlwaysAvailable);
-        $tagIdsQuery->where(
-            $tagIdsQuery->expr->eq(
-                $this->handler->quoteColumn('main_tag_id', 'eztags'),
-                $tagIdsQuery->bindValue($tagId, null, PDO::PARAM_INT)
-            )
-        )
-        ->limit($limit > 0 ? $limit : PHP_INT_MAX, $offset);
-
-        $statement = $tagIdsQuery->prepare();
-        $statement->execute();
+        $tagIdsQuery->andWhere(
+            $tagIdsQuery->expr()->eq(
+                'eztags.main_tag_id',
+                ':main_tag_id',
+            ),
+        )->setParameter('main_tag_id', $tagId, Types::INTEGER)
+        ->setFirstResult($offset)
+        ->setMaxResults($limit > 0 ? $limit : PHP_INT_MAX);
 
         $tagIds = array_map(
-            static function (array $row) {
-                return (int) $row['id'];
-            },
-            $statement->fetchAll(PDO::FETCH_ASSOC)
+            static fn (array $row): int => (int) $row['id'],
+            $tagIdsQuery->executeQuery()->fetchAllAssociative(),
         );
 
-        if (empty($tagIds)) {
+        if (count($tagIds) === 0) {
             return [];
         }
 
         $query = $this->createTagFindQuery($translations, $useAlwaysAvailable);
-        $query->where(
-            $query->expr->in(
-                $this->handler->quoteColumn('id', 'eztags'),
-                $tagIds
-            )
-        );
+        $query->andWhere(
+            $query->expr()->in(
+                'eztags.id',
+                [':id'],
+            ),
+        )->setParameter('id', $tagIds, ArrayParameterType::INTEGER);
 
-        $statement = $query->prepare();
-        $statement->execute();
-
-        return $statement->fetchAll(PDO::FETCH_ASSOC);
+        return $query->executeQuery()->fetchAllAssociative();
     }
 
     /**
-     * Returns how many synonyms exist for a tag identified by $tagId.
-     *
-     * @param mixed $tagId
-     * @param string[] $translations
-     * @param bool $useAlwaysAvailable
-     *
-     * @return int
+     * @return int<0, max>
      */
-    public function getSynonymCount($tagId, array $translations = null, $useAlwaysAvailable = true)
+    public function getSynonymCount(int $tagId, ?array $translations = null, bool $useAlwaysAvailable = true): int
     {
         $query = $this->createTagCountQuery($translations, $useAlwaysAvailable);
-        $query->where(
-            $query->expr->eq(
-                $this->handler->quoteColumn('main_tag_id', 'eztags'),
-                $query->bindValue($tagId, null, PDO::PARAM_INT)
-            )
-        );
+        $query->andWhere(
+            $query->expr()->eq(
+                'eztags.main_tag_id',
+                ':main_tag_id',
+            ),
+        )->setParameter('main_tag_id', $tagId, Types::INTEGER);
 
-        $statement = $query->prepare();
-        $statement->execute();
+        $rows = $query->executeQuery()->fetchAllAssociative();
 
-        $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
-
-        return (int) $rows[0]['count'];
+        return max(0, (int) $rows[0]['count']);
     }
 
-    /**
-     * Moves the synonym identified by $synonymId to tag identified by $mainTagData.
-     *
-     * @param mixed $synonymId
-     * @param array $mainTagData
-     */
-    public function moveSynonym($synonymId, $mainTagData)
+    public function moveSynonym(int $synonymId, array $mainTagData): void
     {
-        $query = $this->handler->createUpdateQuery();
+        $query = $this->connection->createQueryBuilder();
         $query
-            ->update($this->handler->quoteTable('eztags'))
+            ->update('eztags')
             ->set(
-                $this->handler->quoteColumn('parent_id'),
-                $query->bindValue($mainTagData['parent_id'], null, PDO::PARAM_INT)
+                'parent_id',
+                ':parent_id',
             )->set(
-                $this->handler->quoteColumn('main_tag_id'),
-                $query->bindValue($mainTagData['id'], null, PDO::PARAM_INT)
+                'main_tag_id',
+                ':main_tag_id',
             )->set(
-                $this->handler->quoteColumn('depth'),
-                $query->bindValue($mainTagData['depth'], null, PDO::PARAM_INT)
+                'depth',
+                ':depth',
             )->set(
-                $this->handler->quoteColumn('path_string'),
-                $query->bindValue($this->getSynonymPathString($synonymId, $mainTagData['path_string']), null, PDO::PARAM_STR)
+                'path_string',
+                ':path_string',
             )->where(
-                $query->expr->eq(
-                    $this->handler->quoteColumn('id'),
-                    $query->bindValue($synonymId, null, PDO::PARAM_INT)
-                )
-            );
+                $query->expr()->eq(
+                    'id',
+                    ':id',
+                ),
+            )->setParameter('parent_id', $mainTagData['parent_id'], Types::INTEGER)
+            ->setParameter('main_tag_id', $mainTagData['id'], Types::INTEGER)
+            ->setParameter('depth', $mainTagData['depth'], Types::INTEGER)
+            ->setParameter('path_string', $this->getSynonymPathString($synonymId, $mainTagData['path_string']), Types::STRING)
+            ->setParameter('id', $synonymId, Types::INTEGER);
 
-        $query->prepare()->execute();
+        $query->executeStatement();
     }
 
-    /**
-     * Creates a new tag using the given $createStruct below $parentTag.
-     *
-     * @param \Netgen\TagsBundle\SPI\Persistence\Tags\CreateStruct $createStruct
-     * @param array $parentTag
-     *
-     * @return int
-     */
-    public function create(CreateStruct $createStruct, array $parentTag = null)
+    public function create(CreateStruct $createStruct, ?array $parentTag = null): int
     {
-        $query = $this->handler->createInsertQuery();
+        $query = $this->connection->createQueryBuilder();
         $query
-            ->insertInto($this->handler->quoteTable('eztags'))
-            ->set(
-                $this->handler->quoteColumn('id'),
-                $this->handler->getAutoIncrementValue('eztags', 'id')
-            )->set(
-                $this->handler->quoteColumn('parent_id'),
-                $query->bindValue($parentTag !== null ? (int) $parentTag['id'] : 0, null, PDO::PARAM_INT)
-            )->set(
-                $this->handler->quoteColumn('main_tag_id'),
-                $query->bindValue(0, null, PDO::PARAM_INT)
-            )->set(
-                $this->handler->quoteColumn('modified'),
-                $query->bindValue(time(), null, PDO::PARAM_INT)
-            )->set(
-                $this->handler->quoteColumn('keyword'),
-                $query->bindValue($createStruct->keywords[$createStruct->mainLanguageCode], null, PDO::PARAM_STR)
-            )->set(
-                $this->handler->quoteColumn('depth'),
-                $query->bindValue($parentTag !== null ? (int) $parentTag['depth'] + 1 : 1, null, PDO::PARAM_INT)
-            )->set(
-                $this->handler->quoteColumn('path_string'),
-                $query->bindValue('dummy') // Set later
-            )->set(
-                $this->handler->quoteColumn('remote_id'),
-                $query->bindValue($createStruct->remoteId, null, PDO::PARAM_STR)
-            )->set(
-                $this->handler->quoteColumn('main_language_id'),
-                $query->bindValue(
-                    $this->languageHandler->loadByLanguageCode(
-                        $createStruct->mainLanguageCode
-                    )->id,
-                    null,
-                    PDO::PARAM_INT
-                )
-            )->set(
-                $this->handler->quoteColumn('language_mask'),
-                $query->bindValue(
-                    $this->generateLanguageMask(
-                        $createStruct->keywords,
-                        is_bool($createStruct->alwaysAvailable) ? $createStruct->alwaysAvailable : true
-                    ),
-                    null,
-                    PDO::PARAM_INT
-                )
+            ->insert('eztags')
+            ->setValue(
+                'parent_id',
+                ':parent_id',
+            )->setValue(
+                'main_tag_id',
+                ':main_tag_id',
+            )->setValue(
+                'modified',
+                ':modified',
+            )->setValue(
+                'keyword',
+                ':keyword',
+            )->setValue(
+                'depth',
+                ':depth',
+            )->setValue(
+                'path_string',
+                ':path_string',
+            )->setValue(
+                'remote_id',
+                ':remote_id',
+            )->setValue(
+                'main_language_id',
+                ':main_language_id',
+            )->setValue(
+                'language_mask',
+                ':language_mask',
+            )->setParameter('parent_id', $parentTag !== null ? (int) $parentTag['id'] : 0, Types::INTEGER)
+            ->setParameter('main_tag_id', 0, Types::INTEGER)
+            ->setParameter('modified', time(), Types::INTEGER)
+            ->setParameter('keyword', $createStruct->keywords[$createStruct->mainLanguageCode], Types::STRING)
+            ->setParameter('depth', $parentTag !== null ? (int) $parentTag['depth'] + 1 : 1, Types::INTEGER)
+            ->setParameter('path_string', 'dummy', Types::STRING) // Set later
+            ->setParameter('remote_id', $createStruct->remoteId, Types::STRING)
+            ->setParameter(
+                'main_language_id',
+                $this->languageHandler->loadByLanguageCode(
+                    $createStruct->mainLanguageCode,
+                )->id,
+                Types::INTEGER,
+            )->setParameter(
+                'language_mask',
+                $this->languageMaskGenerator->generateLanguageMaskFromLanguageCodes(
+                    array_keys($createStruct->keywords),
+                    is_bool($createStruct->alwaysAvailable) ? $createStruct->alwaysAvailable : true,
+                ),
+                Types::INTEGER,
             );
 
-        $query->prepare()->execute();
+        $query->executeStatement();
 
-        $tagId = $this->handler->lastInsertId($this->handler->getSequenceName('eztags', 'id'));
+        $tagId = (int) $this->connection->lastInsertId();
+
         $pathString = ($parentTag !== null ? $parentTag['path_string'] : '/') . $tagId . '/';
 
-        $query = $this->handler->createUpdateQuery();
+        $query = $this->connection->createQueryBuilder();
         $query
-            ->update($this->handler->quoteTable('eztags'))
+            ->update('eztags')
             ->set(
-                $this->handler->quoteColumn('path_string'),
-                $query->bindValue($pathString, null, PDO::PARAM_STR)
+                'path_string',
+                ':path_string',
             )->where(
-                $query->expr->eq(
-                    $this->handler->quoteColumn('id'),
-                    $query->bindValue($tagId, null, PDO::PARAM_INT)
-                )
-            );
+                $query->expr()->eq(
+                    'id',
+                    ':id',
+                ),
+            )->setParameter('path_string', $pathString, Types::STRING)
+            ->setParameter('id', $tagId, Types::INTEGER);
 
-        $query->prepare()->execute();
+        $query->executeStatement();
 
         $this->insertTagKeywords(
             $tagId,
             $createStruct->keywords,
             $createStruct->mainLanguageCode,
-            $createStruct->alwaysAvailable
+            $createStruct->alwaysAvailable ?? true,
         );
 
         return $tagId;
     }
 
-    /**
-     * Updates an existing tag.
-     *
-     * @param \Netgen\TagsBundle\SPI\Persistence\Tags\UpdateStruct $updateStruct
-     * @param mixed $tagId
-     */
-    public function update(UpdateStruct $updateStruct, $tagId)
+    public function update(UpdateStruct $updateStruct, int $tagId): void
     {
-        $query = $this->handler->createUpdateQuery();
+        $query = $this->connection->createQueryBuilder();
         $query
-            ->update($this->handler->quoteTable('eztags'))
+            ->update('eztags')
             ->set(
-                $this->handler->quoteColumn('modified'),
-                $query->bindValue(time(), null, PDO::PARAM_INT)
+                'modified',
+                ':modified',
             )->set(
-                $this->handler->quoteColumn('keyword'),
-                $query->bindValue($updateStruct->keywords[$updateStruct->mainLanguageCode], null, PDO::PARAM_STR)
+                'keyword',
+                ':keyword',
             )->set(
-                $this->handler->quoteColumn('remote_id'),
-                $query->bindValue($updateStruct->remoteId, null, PDO::PARAM_STR)
+                'remote_id',
+                ':remote_id',
             )->set(
-                $this->handler->quoteColumn('main_language_id'),
-                $query->bindValue(
-                    $this->languageHandler->loadByLanguageCode(
-                        $updateStruct->mainLanguageCode
-                    )->id,
-                    null,
-                    PDO::PARAM_INT
-                )
+                'main_language_id',
+                ':main_language_id',
             )->set(
-                $this->handler->quoteColumn('language_mask'),
-                $query->bindValue(
-                    $this->generateLanguageMask(
-                        $updateStruct->keywords,
-                        is_bool($updateStruct->alwaysAvailable) ? $updateStruct->alwaysAvailable : true
-                    ),
-                    null,
-                    PDO::PARAM_INT
-                )
+                'language_mask',
+                ':language_mask',
             )->where(
-                $query->expr->eq(
-                    $this->handler->quoteColumn('id'),
-                    $query->bindValue($tagId, null, PDO::PARAM_INT)
-                )
+                $query->expr()->eq(
+                    'id',
+                    ':id',
+                ),
+            )->setParameter('id', $tagId, Types::INTEGER)
+            ->setParameter('modified', time(), Types::INTEGER)
+            ->setParameter('keyword', $updateStruct->keywords[$updateStruct->mainLanguageCode ?? ''] ?? '', Types::STRING)
+            ->setParameter('remote_id', $updateStruct->remoteId, Types::STRING)
+            ->setParameter(
+                'main_language_id',
+                $this->languageHandler->loadByLanguageCode(
+                    $updateStruct->mainLanguageCode ?? '',
+                )->id,
+                Types::INTEGER,
+            )
+            ->setParameter(
+                'language_mask',
+                $this->languageMaskGenerator->generateLanguageMaskFromLanguageCodes(
+                    array_keys($updateStruct->keywords ?? []),
+                    is_bool($updateStruct->alwaysAvailable) ? $updateStruct->alwaysAvailable : true,
+                ),
+                Types::INTEGER,
             );
 
-        $query->prepare()->execute();
+        $query->executeStatement();
 
-        $query = $this->handler->createDeleteQuery();
+        $query = $this->connection->createQueryBuilder();
         $query
-            ->deleteFrom($this->handler->quoteTable('eztags_keyword'))
+            ->delete('eztags_keyword')
             ->where(
-                $query->expr->in(
-                    $this->handler->quoteColumn('keyword_id'),
-                    $tagId
-                )
-            );
+                $query->expr()->eq(
+                    'keyword_id',
+                    ':keyword_id',
+                ),
+            )->setParameter('keyword_id', $tagId, Types::INTEGER);
 
-        $query->prepare()->execute();
+        $query->executeStatement();
 
         $this->insertTagKeywords(
             $tagId,
-            $updateStruct->keywords,
-            $updateStruct->mainLanguageCode,
-            $updateStruct->alwaysAvailable
+            $updateStruct->keywords ?? [],
+            $updateStruct->mainLanguageCode ?? '',
+            $updateStruct->alwaysAvailable ?? true,
         );
     }
 
-    /**
-     * Creates a new synonym using the given $keyword for tag $tag.
-     *
-     * @param \Netgen\TagsBundle\SPI\Persistence\Tags\SynonymCreateStruct $createStruct
-     * @param array $tag
-     *
-     * @return \Netgen\TagsBundle\SPI\Persistence\Tags\Tag
-     */
-    public function createSynonym(SynonymCreateStruct $createStruct, array $tag)
+    public function createSynonym(SynonymCreateStruct $createStruct, array $tag): int
     {
-        $query = $this->handler->createInsertQuery();
+        $query = $this->connection->createQueryBuilder();
         $query
-            ->insertInto($this->handler->quoteTable('eztags'))
-            ->set(
-                $this->handler->quoteColumn('id'),
-                $this->handler->getAutoIncrementValue('eztags', 'id')
-            )->set(
-                $this->handler->quoteColumn('parent_id'),
-                $query->bindValue($tag['parent_id'], null, PDO::PARAM_INT)
-            )->set(
-                $this->handler->quoteColumn('main_tag_id'),
-                $query->bindValue($createStruct->mainTagId, null, PDO::PARAM_INT)
-            )->set(
-                $this->handler->quoteColumn('modified'),
-                $query->bindValue(time(), null, PDO::PARAM_INT)
-            )->set(
-                $this->handler->quoteColumn('keyword'),
-                $query->bindValue($createStruct->keywords[$createStruct->mainLanguageCode], null, PDO::PARAM_STR)
-            )->set(
-                $this->handler->quoteColumn('depth'),
-                $query->bindValue($tag['depth'], null, PDO::PARAM_INT)
-            )->set(
-                $this->handler->quoteColumn('path_string'),
-                $query->bindValue('dummy') // Set later
-            )->set(
-                $this->handler->quoteColumn('remote_id'),
-                $query->bindValue($createStruct->remoteId, null, PDO::PARAM_STR)
-            )->set(
-                $this->handler->quoteColumn('main_language_id'),
-                $query->bindValue(
-                    $this->languageHandler->loadByLanguageCode(
-                        $createStruct->mainLanguageCode
-                    )->id,
-                    null,
-                    PDO::PARAM_INT
-                )
-            )->set(
-                $this->handler->quoteColumn('language_mask'),
-                $query->bindValue(
-                    $this->generateLanguageMask(
-                        $createStruct->keywords,
-                        is_bool($createStruct->alwaysAvailable) ? $createStruct->alwaysAvailable : true
-                    ),
-                    null,
-                    PDO::PARAM_INT
-                )
+            ->insert('eztags')
+            ->setValue(
+                'parent_id',
+                ':parent_id',
+            )->setValue(
+                'main_tag_id',
+                ':main_tag_id',
+            )->setValue(
+                'modified',
+                ':modified',
+            )->setValue(
+                'keyword',
+                ':keyword',
+            )->setValue(
+                'depth',
+                ':depth',
+            )->setValue(
+                'path_string',
+                ':path_string',
+            )->setValue(
+                'remote_id',
+                ':remote_id',
+            )->setValue(
+                'main_language_id',
+                ':main_language_id',
+            )->setValue(
+                'language_mask',
+                ':language_mask',
+            )->setParameter('parent_id', $tag['parent_id'], Types::INTEGER)
+            ->setParameter('main_tag_id', $createStruct->mainTagId, Types::INTEGER)
+            ->setParameter('modified', time(), Types::INTEGER)
+            ->setParameter('keyword', $createStruct->keywords[$createStruct->mainLanguageCode], Types::STRING)
+            ->setParameter('depth', $tag['depth'], Types::INTEGER)
+            ->setParameter('path_string', 'dummy', Types::STRING) // Set later
+            ->setParameter('remote_id', $createStruct->remoteId, Types::STRING)
+            ->setParameter(
+                'main_language_id',
+                $this->languageHandler->loadByLanguageCode(
+                    $createStruct->mainLanguageCode,
+                )->id,
+                Types::INTEGER,
+            )
+            ->setParameter(
+                'language_mask',
+                $this->languageMaskGenerator->generateLanguageMaskFromLanguageCodes(
+                    array_keys($createStruct->keywords),
+                    is_bool($createStruct->alwaysAvailable) ? $createStruct->alwaysAvailable : true,
+                ),
+                Types::INTEGER,
             );
 
-        $query->prepare()->execute();
+        $query->executeStatement();
 
-        $synonymId = $this->handler->lastInsertId($this->handler->getSequenceName('eztags', 'id'));
+        $synonymId = (int) $this->connection->lastInsertId();
+
         $synonymPathString = $this->getSynonymPathString($synonymId, $tag['path_string']);
 
-        $query = $this->handler->createUpdateQuery();
+        $query = $this->connection->createQueryBuilder();
         $query
-            ->update($this->handler->quoteTable('eztags'))
+            ->update('eztags')
             ->set(
-                $this->handler->quoteColumn('path_string'),
-                $query->bindValue($synonymPathString, null, PDO::PARAM_STR)
+                'path_string',
+                ':path_string',
             )->where(
-                $query->expr->eq(
-                    $this->handler->quoteColumn('id'),
-                    $query->bindValue($synonymId, null, PDO::PARAM_INT)
-                )
-            );
+                $query->expr()->eq(
+                    'id',
+                    ':id',
+                ),
+            )->setParameter('path_string', $synonymPathString, Types::STRING)
+            ->setParameter('id', $synonymId, Types::INTEGER);
 
-        $query->prepare()->execute();
+        $query->executeStatement();
 
         $this->insertTagKeywords(
             $synonymId,
             $createStruct->keywords,
             $createStruct->mainLanguageCode,
-            $createStruct->alwaysAvailable
+            $createStruct->alwaysAvailable ?? true,
         );
 
         return $synonymId;
     }
 
-    /**
-     * Converts tag identified by $tagId to a synonym of tag identified by $mainTagData.
-     *
-     * @param mixed $tagId
-     * @param array $mainTagData
-     */
-    public function convertToSynonym($tagId, $mainTagData)
+    public function convertToSynonym(int $tagId, array $mainTagData): void
     {
-        $query = $this->handler->createUpdateQuery();
+        $query = $this->connection->createQueryBuilder();
         $query
-            ->update($this->handler->quoteTable('eztags'))
+            ->update('eztags')
             ->set(
-                $this->handler->quoteColumn('parent_id'),
-                $query->bindValue($mainTagData['parent_id'], null, PDO::PARAM_INT)
+                'parent_id',
+                ':parent_id',
             )->set(
-                $this->handler->quoteColumn('main_tag_id'),
-                $query->bindValue($mainTagData['id'], null, PDO::PARAM_INT)
+                'main_tag_id',
+                ':main_tag_id',
             )->set(
-                $this->handler->quoteColumn('modified'),
-                $query->bindValue(time(), null, PDO::PARAM_INT)
+                'modified',
+                ':modified',
             )->set(
-                $this->handler->quoteColumn('depth'),
-                $query->bindValue($mainTagData['depth'], null, PDO::PARAM_INT)
+                'depth',
+                ':depth',
             )->set(
-                $this->handler->quoteColumn('path_string'),
-                $query->bindValue($this->getSynonymPathString($tagId, $mainTagData['path_string']), null, PDO::PARAM_STR)
+                'path_string',
+                ':path_string',
             )->where(
-                $query->expr->eq(
-                    $this->handler->quoteColumn('id'),
-                    $query->bindValue($tagId, null, PDO::PARAM_INT)
-                )
-            );
+                $query->expr()->eq(
+                    'id',
+                    ':id',
+                ),
+            )->setParameter('id', $tagId, Types::INTEGER)
+            ->setParameter('parent_id', $mainTagData['parent_id'], Types::INTEGER)
+            ->setParameter('main_tag_id', $mainTagData['id'], Types::INTEGER)
+            ->setParameter('modified', time(), Types::INTEGER)
+            ->setParameter('depth', $mainTagData['depth'], Types::INTEGER)
+            ->setParameter('path_string', $this->getSynonymPathString($tagId, $mainTagData['path_string']), Types::STRING);
 
-        $query->prepare()->execute();
+        $query->executeStatement();
     }
 
-    /**
-     * Transfers all tag attribute links from tag identified by $tagId into the tag identified by $targetTagId.
-     *
-     * @param mixed $tagId
-     * @param mixed $targetTagId
-     */
-    public function transferTagAttributeLinks($tagId, $targetTagId)
+    public function transferTagAttributeLinks(int $tagId, int $targetTagId): void
     {
-        $query = $this->handler->createSelectQuery();
+        $query = $this->connection->createQueryBuilder();
         $query
             ->select('*')
-            ->from($this->handler->quoteTable('eztags_attribute_link'))
+            ->from('eztags_attribute_link')
             ->where(
-                $query->expr->eq(
-                    $this->handler->quoteColumn('keyword_id'),
-                    $query->bindValue($tagId, null, PDO::PARAM_INT)
-                )
-            );
+                $query->expr()->eq(
+                    'keyword_id',
+                    ':keyword_id',
+                ),
+            )->setParameter('keyword_id', $tagId, Types::INTEGER);
 
-        $statement = $query->prepare();
-        $statement->execute();
-
-        $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
+        $rows = $query->executeQuery()->fetchAllAssociative();
 
         $updateLinkIds = [];
         $deleteLinkIds = [];
 
         foreach ($rows as $row) {
-            $query = $this->handler->createSelectQuery();
+            $query = $this->connection->createQueryBuilder();
             $query
                 ->select(
-                    $this->handler->quoteColumn('id')
+                    'id',
                 )
-                ->from($this->handler->quoteTable('eztags_attribute_link'))
+                ->from('eztags_attribute_link')
                 ->where(
-                    $query->expr->lAnd(
-                        $query->expr->eq(
-                            $this->handler->quoteColumn('objectattribute_id'),
-                            $query->bindValue($row['objectattribute_id'], null, PDO::PARAM_INT)
+                    $query->expr()->and(
+                        $query->expr()->eq(
+                            'objectattribute_id',
+                            ':objectattribute_id',
                         ),
-                        $query->expr->eq(
-                            $this->handler->quoteColumn('objectattribute_version'),
-                            $query->bindValue($row['objectattribute_version'], null, PDO::PARAM_INT)
+                        $query->expr()->eq(
+                            'objectattribute_version',
+                            ':objectattribute_version',
                         ),
-                        $query->expr->eq(
-                            $this->handler->quoteColumn('keyword_id'),
-                            $query->bindValue($targetTagId, null, PDO::PARAM_INT)
-                        )
-                    )
-                );
+                        $query->expr()->eq(
+                            'keyword_id',
+                            ':keyword_id',
+                        ),
+                    ),
+                )->setParameter('objectattribute_id', $row['objectattribute_id'], Types::INTEGER)
+                ->setParameter('objectattribute_version', $row['objectattribute_version'], Types::INTEGER)
+                ->setParameter('keyword_id', $targetTagId, Types::INTEGER);
 
-            $statement = $query->prepare();
-            $statement->execute();
+            $targetRows = $query->executeQuery()->fetchAllAssociative();
 
-            $targetRows = $statement->fetchAll(PDO::FETCH_ASSOC);
-
-            if (empty($targetRows)) {
+            if (count($targetRows) === 0) {
                 $updateLinkIds[] = $row['id'];
             } else {
                 $deleteLinkIds[] = $row['id'];
             }
         }
 
-        if (!empty($deleteLinkIds)) {
-            $query = $this->handler->createDeleteQuery();
+        if (count($deleteLinkIds) > 0) {
+            $query = $this->connection->createQueryBuilder();
             $query
-                ->deleteFrom($this->handler->quoteTable('eztags_attribute_link'))
+                ->delete('eztags_attribute_link')
                 ->where(
-                    $query->expr->in(
-                        $this->handler->quoteColumn('id'),
-                        $deleteLinkIds
-                    )
-                );
+                    $query->expr()->in(
+                        'id',
+                        [':id'],
+                    ),
+                )->setParameter('id', $deleteLinkIds, ArrayParameterType::INTEGER);
 
-            $query->prepare()->execute();
+            $query->executeStatement();
         }
 
-        if (!empty($updateLinkIds)) {
-            $query = $this->handler->createUpdateQuery();
+        if (count($updateLinkIds) > 0) {
+            $query = $this->connection->createQueryBuilder();
             $query
-                ->update($this->handler->quoteTable('eztags_attribute_link'))
+                ->update('eztags_attribute_link')
                 ->set(
-                    $this->handler->quoteColumn('keyword_id'),
-                    $query->bindValue($targetTagId)
+                    'keyword_id',
+                    ':keyword_id',
                 )->where(
-                    $query->expr->in(
-                        $this->handler->quoteColumn('id'),
-                        $updateLinkIds
-                    )
-                );
+                    $query->expr()->in(
+                        'id',
+                        [':id'],
+                    ),
+                )->setParameter('keyword_id', $targetTagId, Types::INTEGER)
+                ->setParameter('id', $updateLinkIds, ArrayParameterType::INTEGER);
 
-            $query->prepare()->execute();
+            $query->executeStatement();
         }
     }
 
-    /**
-     * Moves a tag identified by $sourceTagData into new parent identified by $destinationParentTagData.
-     *
-     * @param array $sourceTagData
-     * @param array $destinationParentTagData
-     */
-    public function moveSubtree(array $sourceTagData, array $destinationParentTagData = null)
+    public function moveSubtree(array $sourceTagData, ?array $destinationParentTagData = null): void
     {
-        $query = $this->handler->createSelectQuery();
+        $query = $this->connection->createQueryBuilder();
         $query
             ->select(
-                $this->handler->quoteColumn('id'),
-                $this->handler->quoteColumn('parent_id'),
-                $this->handler->quoteColumn('main_tag_id'),
-                $this->handler->quoteColumn('path_string')
+                'id',
+                'parent_id',
+                'main_tag_id',
+                'path_string',
             )
-            ->from($this->handler->quoteTable('eztags'))
+            ->from('eztags')
             ->where(
-                $query->expr->lOr(
-                    $query->expr->like(
-                        $this->handler->quoteColumn('path_string'),
-                        $query->bindValue($sourceTagData['path_string'] . '%', null, PDO::PARAM_STR)
+                $query->expr()->or(
+                    $query->expr()->like(
+                        'path_string',
+                        ':path_string',
                     ),
-                    $query->expr->eq(
-                        $this->handler->quoteColumn('main_tag_id'),
-                        $query->bindValue($sourceTagData['id'], null, PDO::PARAM_INT)
-                    )
-                )
-            );
+                    $query->expr()->eq(
+                        'main_tag_id',
+                        ':main_tag_id',
+                    ),
+                ),
+            )->setParameter('path_string', $sourceTagData['path_string'] . '%', Types::STRING)
+            ->setParameter('main_tag_id', $sourceTagData['id'], Types::INTEGER);
 
-        $statement = $query->prepare();
-        $statement->execute();
-
-        $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
+        $rows = $query->executeQuery()->fetchAllAssociative();
 
         $oldParentPathString = implode('/', array_slice(explode('/', $sourceTagData['path_string']), 0, -2)) . '/';
         foreach ($rows as $row) {
             // Prefixing ensures correct replacement when there is no parent
             $newPathString = str_replace(
                 'prefix' . $oldParentPathString,
-                $destinationParentTagData ?
-                    $destinationParentTagData['path_string'] :
-                    '/',
-                'prefix' . $row['path_string']
+                is_array($destinationParentTagData)
+                    ? $destinationParentTagData['path_string']
+                    : '/',
+                'prefix' . $row['path_string'],
             );
 
             $newParentId = $row['parent_id'];
@@ -919,177 +749,160 @@ class DoctrineDatabase extends Gateway
 
             $newDepth = mb_substr_count($newPathString, '/') - 1;
 
-            $query = $this->handler->createUpdateQuery();
+            $query = $this->connection->createQueryBuilder();
             $query
-                ->update($this->handler->quoteTable('eztags'))
+                ->update('eztags')
                 ->set(
-                    $this->handler->quoteColumn('path_string'),
-                    $query->bindValue($newPathString, null, PDO::PARAM_STR)
+                    'path_string',
+                    ':path_string',
                 )->set(
-                    $this->handler->quoteColumn('depth'),
-                    $query->bindValue($newDepth, null, PDO::PARAM_INT)
+                    'depth',
+                    ':depth',
                 )->set(
-                    $this->handler->quoteColumn('modified'),
-                    $query->bindValue(time(), null, PDO::PARAM_INT)
+                    'modified',
+                    ':modified',
                 )->set(
-                    $this->handler->quoteColumn('parent_id'),
-                    $query->bindValue($newParentId, null, PDO::PARAM_INT)
+                    'parent_id',
+                    ':parent_id',
                 )->where(
-                    $query->expr->eq(
-                        $this->handler->quoteColumn('id'),
-                        $query->bindValue($row['id'], null, PDO::PARAM_INT)
-                    )
-                );
+                    $query->expr()->eq(
+                        'id',
+                        ':id',
+                    ),
+                )->setParameter('path_string', $newPathString, Types::STRING)
+                ->setParameter('depth', $newDepth, Types::INTEGER)
+                ->setParameter('modified', time(), Types::INTEGER)
+                ->setParameter('parent_id', $newParentId, Types::INTEGER)
+                ->setParameter('id', $row['id'], Types::INTEGER);
 
-            $query->prepare()->execute();
+            $query->executeStatement();
         }
     }
 
-    /**
-     * Deletes tag identified by $tagId, including its synonyms and all tags under it.
-     *
-     * If $tagId is a synonym, only the synonym is deleted
-     *
-     * @param mixed $tagId
-     */
-    public function deleteTag($tagId)
+    public function deleteTag(int $tagId): void
     {
-        $query = $this->handler->createSelectQuery();
+        $query = $this->connection->createQueryBuilder();
         $query
             ->select('id')
-            ->from($this->handler->quoteTable('eztags'))
+            ->from('eztags')
             ->where(
-                $query->expr->lOr(
-                    $query->expr->like(
-                        $this->handler->quoteColumn('path_string'),
-                        $query->bindValue('%/' . (int) $tagId . '/%', null, PDO::PARAM_STR)
+                $query->expr()->or(
+                    $query->expr()->like(
+                        'path_string',
+                        ':path_string',
                     ),
-                    $query->expr->eq(
-                        $this->handler->quoteColumn('main_tag_id'),
-                        $query->bindValue($tagId, null, PDO::PARAM_INT)
-                    )
-                )
-            );
+                    $query->expr()->eq(
+                        'main_tag_id',
+                        ':tag_id',
+                    ),
+                ),
+            )->setParameter('tag_id', $tagId, Types::INTEGER)
+            ->setParameter('path_string', '%/' . $tagId . '/%', Types::STRING);
 
-        $statement = $query->prepare();
-        $statement->execute();
+        $tagIds = array_map('intval', $query->executeQuery()->fetchFirstColumn());
 
-        $tagIds = [];
-        while ($row = $statement->fetch(PDO::FETCH_ASSOC)) {
-            $tagIds[] = (int) $row['id'];
-        }
-
-        if (empty($tagIds)) {
+        if (count($tagIds) === 0) {
             return;
         }
 
-        $query = $this->handler->createDeleteQuery();
+        $query = $this->connection->createQueryBuilder();
         $query
-            ->deleteFrom($this->handler->quoteTable('eztags_attribute_link'))
+            ->delete('eztags_attribute_link')
             ->where(
-                $query->expr->in(
-                    $this->handler->quoteColumn('keyword_id'),
-                    $tagIds
-                )
-            );
+                $query->expr()->in(
+                    'keyword_id',
+                    [':keyword_id'],
+                ),
+            )->setParameter('keyword_id', $tagIds, ArrayParameterType::INTEGER);
 
-        $query->prepare()->execute();
+        $query->executeStatement();
 
-        $query = $this->handler->createDeleteQuery();
+        $query = $this->connection->createQueryBuilder();
         $query
-            ->deleteFrom($this->handler->quoteTable('eztags_keyword'))
+            ->delete('eztags_keyword')
             ->where(
-                $query->expr->in(
-                    $this->handler->quoteColumn('keyword_id'),
-                    $tagIds
-                )
-            );
+                $query->expr()->in(
+                    'keyword_id',
+                    [':keyword_id'],
+                ),
+            )->setParameter('keyword_id', $tagIds, ArrayParameterType::INTEGER);
 
-        $query->prepare()->execute();
+        $query->executeStatement();
 
-        $query = $this->handler->createDeleteQuery();
+        $query = $this->connection->createQueryBuilder();
         $query
-            ->deleteFrom($this->handler->quoteTable('eztags'))
+            ->delete('eztags')
             ->where(
-                $query->expr->in(
-                    $this->handler->quoteColumn('id'),
-                    $tagIds
-                )
-            );
+                $query->expr()->in(
+                    'id',
+                    [':id'],
+                ),
+            )->setParameter('id', $tagIds, ArrayParameterType::INTEGER);
 
-        $query->prepare()->execute();
+        $query->executeStatement();
     }
 
-    /**
-     * Creates a select query for tag objects that fetches only tag IDs.
-     *
-     * Does not apply any WHERE conditions.
-     *
-     * @param string[] $translations
-     * @param bool $useAlwaysAvailable
-     *
-     * @return \eZ\Publish\Core\Persistence\Database\SelectQuery
-     */
-    protected function createTagIdsQuery(array $translations = null, $useAlwaysAvailable = true)
+    private function createTagIdsQuery(?array $translations = null, bool $useAlwaysAvailable = true): QueryBuilder
     {
-        /** @var \eZ\Publish\Core\Persistence\Database\SelectQuery $query */
-        $query = $this->handler->createSelectQuery();
+        $query = $this->connection->createQueryBuilder();
         $query->select('DISTINCT eztags.id, eztags.keyword')
-        ->from(
-            $this->handler->quoteTable('eztags')
-        )
+        ->from('eztags', 'eztags')
         // @todo: Joining with eztags_keyword is probably a VERY bad way to gather that information
         // since it creates an additional cartesian product with translations.
         ->leftJoin(
-            $this->handler->quoteTable('eztags_keyword'),
-            $query->expr->lAnd(
+            'eztags',
+            'eztags_keyword',
+            'eztags_keyword',
+            $query->expr()->and(
                 // eztags_keyword.locale is also part of the PK but can't be
                 // easily joined with something at this level
-                $query->expr->eq(
-                    $this->handler->quoteColumn('keyword_id', 'eztags_keyword'),
-                    $this->handler->quoteColumn('id', 'eztags')
+                $query->expr()->eq(
+                    'eztags_keyword.keyword_id',
+                    'eztags.id',
                 ),
-                $query->expr->eq(
-                    $this->handler->quoteColumn('status', 'eztags_keyword'),
-                    $query->bindValue(1, null, PDO::PARAM_INT)
-                )
-            )
-        );
+                $query->expr()->eq(
+                    'eztags_keyword.status',
+                    ':status',
+                ),
+            ),
+        )->setParameter('status', 1, Types::INTEGER);
 
-        if (!empty($translations)) {
+        if (count($translations ?? []) > 0) {
             if ($useAlwaysAvailable) {
-                $query->where(
-                    $query->expr->lOr(
-                        $query->expr->in(
-                            $this->handler->quoteColumn('locale', 'eztags_keyword'),
-                            $translations
+                $query->andWhere(
+                    $query->expr()->or(
+                        $query->expr()->in(
+                            'eztags_keyword.locale',
+                            [':locale'],
                         ),
-                        $query->expr->lAnd(
-                            $query->expr->gt(
-                                $query->expr->bitAnd(
-                                    $this->handler->quoteColumn('language_mask', 'eztags'),
-                                    1
+                        $query->expr()->and(
+                            $query->expr()->gt(
+                                $this->connection->getDatabasePlatform()->getBitAndComparisonExpression(
+                                    'eztags.language_mask',
+                                    1,
                                 ),
-                                0
+                                0,
                             ),
-                            $query->expr->eq(
-                                $this->handler->quoteColumn('main_language_id', 'eztags'),
-                                $query->expr->bitAnd(
-                                    $this->handler->quoteColumn('language_id', 'eztags_keyword'),
-                                    -2 // -2 == PHP_INT_MAX << 1
-                                )
-                            )
-                        )
-                    )
+                            $query->expr()->eq(
+                                'eztags.main_language_id',
+                                $this->connection->getDatabasePlatform()->getBitAndComparisonExpression(
+                                    'eztags_keyword.language_id',
+                                    -2, // -2 == PHP_INT_MAX << 1
+                                ),
+                            ),
+                        ),
+                    ),
                 );
             } else {
-                $query->where(
-                    $query->expr->in(
-                        $this->handler->quoteColumn('locale', 'eztags_keyword'),
-                        $translations
-                    )
+                $query->andWhere(
+                    $query->expr()->in(
+                        'eztags_keyword.locale',
+                        [':locale'],
+                    ),
                 );
             }
+
+            $query->setParameter('locale', $translations, ArrayParameterType::STRING);
         }
 
         return $query;
@@ -1100,86 +913,81 @@ class DoctrineDatabase extends Gateway
      *
      * Creates a select query with all necessary joins to fetch a complete
      * tag. Does not apply any WHERE conditions.
-     *
-     * @param string[] $translations
-     * @param bool $useAlwaysAvailable
-     *
-     * @return \eZ\Publish\Core\Persistence\Database\SelectQuery
      */
-    protected function createTagFindQuery(array $translations = null, $useAlwaysAvailable = true)
+    private function createTagFindQuery(?array $translations = null, bool $useAlwaysAvailable = true): QueryBuilder
     {
-        /** @var \eZ\Publish\Core\Persistence\Database\SelectQuery $query */
-        $query = $this->handler->createSelectQuery();
+        $query = $this->connection->createQueryBuilder();
         $query->select(
             // Tag
-            $this->handler->aliasedColumn($query, 'id', 'eztags'),
-            $this->handler->aliasedColumn($query, 'parent_id', 'eztags'),
-            $this->handler->aliasedColumn($query, 'main_tag_id', 'eztags'),
-            $this->handler->aliasedColumn($query, 'keyword', 'eztags'),
-            $this->handler->aliasedColumn($query, 'depth', 'eztags'),
-            $this->handler->aliasedColumn($query, 'path_string', 'eztags'),
-            $this->handler->aliasedColumn($query, 'modified', 'eztags'),
-            $this->handler->aliasedColumn($query, 'remote_id', 'eztags'),
-            $this->handler->aliasedColumn($query, 'main_language_id', 'eztags'),
-            $this->handler->aliasedColumn($query, 'language_mask', 'eztags'),
+            'eztags.id',
+            'eztags.parent_id',
+            'eztags.main_tag_id',
+            'eztags.depth',
+            'eztags.path_string',
+            'eztags.modified',
+            'eztags.remote_id',
+            'eztags.main_language_id',
+            'eztags.language_mask',
             // Tag keywords
-            $this->handler->aliasedColumn($query, 'keyword', 'eztags_keyword'),
-            $this->handler->aliasedColumn($query, 'locale', 'eztags_keyword')
-        )->from(
-            $this->handler->quoteTable('eztags')
-        )
+            'eztags_keyword.keyword',
+            'eztags_keyword.locale',
+        )->from('eztags')
         // @todo: Joining with eztags_keyword is probably a VERY bad way to gather that information
         // since it creates an additional cartesian product with translations.
         ->leftJoin(
-            $this->handler->quoteTable('eztags_keyword'),
-            $query->expr->lAnd(
+            'eztags',
+            'eztags_keyword',
+            'eztags_keyword',
+            $query->expr()->and(
                 // eztags_keyword.locale is also part of the PK but can't be
                 // easily joined with something at this level
-                $query->expr->eq(
-                    $this->handler->quoteColumn('keyword_id', 'eztags_keyword'),
-                    $this->handler->quoteColumn('id', 'eztags')
+                $query->expr()->eq(
+                    'eztags_keyword.keyword_id',
+                    'eztags.id',
                 ),
-                $query->expr->eq(
-                    $this->handler->quoteColumn('status', 'eztags_keyword'),
-                    $query->bindValue(1, null, PDO::PARAM_INT)
-                )
-            )
-        );
+                $query->expr()->eq(
+                    'eztags_keyword.status',
+                    ':status',
+                ),
+            ),
+        )->setParameter('status', 1, Types::INTEGER);
 
-        if (!empty($translations)) {
+        if (count($translations ?? []) > 0) {
             if ($useAlwaysAvailable) {
-                $query->where(
-                    $query->expr->lOr(
-                        $query->expr->in(
-                            $this->handler->quoteColumn('locale', 'eztags_keyword'),
-                            $translations
+                $query->andWhere(
+                    $query->expr()->or(
+                        $query->expr()->in(
+                            'eztags_keyword.locale',
+                            [':locale'],
                         ),
-                        $query->expr->lAnd(
-                            $query->expr->gt(
-                                $query->expr->bitAnd(
-                                    $this->handler->quoteColumn('language_mask', 'eztags'),
-                                    1
+                        $query->expr()->and(
+                            $query->expr()->gt(
+                                $this->connection->getDatabasePlatform()->getBitAndComparisonExpression(
+                                    'eztags.language_mask',
+                                    1,
                                 ),
-                                0
+                                0,
                             ),
-                            $query->expr->eq(
-                                $this->handler->quoteColumn('main_language_id', 'eztags'),
-                                $query->expr->bitAnd(
-                                    $this->handler->quoteColumn('language_id', 'eztags_keyword'),
-                                    -2 // -2 == PHP_INT_MAX << 1
-                                )
-                            )
-                        )
-                    )
+                            $query->expr()->eq(
+                                'eztags.main_language_id',
+                                $this->connection->getDatabasePlatform()->getBitAndComparisonExpression(
+                                    'eztags_keyword.language_id',
+                                    -2, // -2 == PHP_INT_MAX << 1
+                                ),
+                            ),
+                        ),
+                    ),
                 );
             } else {
-                $query->where(
-                    $query->expr->in(
-                        $this->handler->quoteColumn('locale', 'eztags_keyword'),
-                        $translations
-                    )
+                $query->andWhere(
+                    $query->expr()->in(
+                        'eztags_keyword.locale',
+                        [':locale'],
+                    ),
                 );
             }
+
+            $query->setParameter('locale', $translations, ArrayParameterType::STRING);
         }
 
         return $query;
@@ -1190,73 +998,69 @@ class DoctrineDatabase extends Gateway
      *
      * Creates a select query with all necessary joins to fetch a complete
      * tag. Does not apply any WHERE conditions.
-     *
-     * @param string[] $translations
-     * @param bool $useAlwaysAvailable
-     *
-     * @return \eZ\Publish\Core\Persistence\Database\SelectQuery
      */
-    protected function createTagCountQuery(array $translations = null, $useAlwaysAvailable = true)
+    private function createTagCountQuery(?array $translations = null, bool $useAlwaysAvailable = true): QueryBuilder
     {
-        /** @var \eZ\Publish\Core\Persistence\Database\SelectQuery $query */
-        $query = $this->handler->createSelectQuery();
+        $query = $this->connection->createQueryBuilder();
         $query->select(
-            $query->alias($query->expr->count('DISTINCT eztags.id'), 'count')
-        )->from(
-            $this->handler->quoteTable('eztags')
-        )
+            'COUNT(DISTINCT eztags.id) AS count',
+        )->from('eztags')
         // @todo: Joining with eztags_keyword is probably a VERY bad way to gather that information
         // since it creates an additional cartesian product with translations.
         ->leftJoin(
-            $this->handler->quoteTable('eztags_keyword'),
-            $query->expr->lAnd(
+            'eztags',
+            'eztags_keyword',
+            'eztags_keyword',
+            $query->expr()->and(
                 // eztags_keyword.locale is also part of the PK but can't be
                 // easily joined with something at this level
-                $query->expr->eq(
-                    $this->handler->quoteColumn('keyword_id', 'eztags_keyword'),
-                    $this->handler->quoteColumn('id', 'eztags')
+                $query->expr()->eq(
+                    'eztags_keyword.keyword_id',
+                    'eztags.id',
                 ),
-                $query->expr->eq(
-                    $this->handler->quoteColumn('status', 'eztags_keyword'),
-                    $query->bindValue(1, null, PDO::PARAM_INT)
-                )
-            )
-        );
+                $query->expr()->eq(
+                    'eztags_keyword.status',
+                    ':status',
+                ),
+            ),
+        )->setParameter('status', 1, Types::INTEGER);
 
-        if (!empty($translations)) {
+        if (count($translations ?? []) > 0) {
             if ($useAlwaysAvailable) {
-                $query->where(
-                    $query->expr->lOr(
-                        $query->expr->in(
-                            $this->handler->quoteColumn('locale', 'eztags_keyword'),
-                            $translations
+                $query->andWhere(
+                    $query->expr()->or(
+                        $query->expr()->in(
+                            'eztags_keyword.locale',
+                            [':locale'],
                         ),
-                        $query->expr->lAnd(
-                            $query->expr->gt(
-                                $query->expr->bitAnd(
-                                    $this->handler->quoteColumn('language_mask', 'eztags'),
-                                    1
+                        $query->expr()->and(
+                            $query->expr()->gt(
+                                $this->connection->getDatabasePlatform()->getBitAndComparisonExpression(
+                                    'eztags.language_mask',
+                                    1,
                                 ),
-                                0
+                                0,
                             ),
-                            $query->expr->eq(
-                                $this->handler->quoteColumn('main_language_id', 'eztags'),
-                                $query->expr->bitAnd(
-                                    $this->handler->quoteColumn('language_id', 'eztags_keyword'),
-                                    -2 // -2 == PHP_INT_MAX << 1
-                                )
-                            )
-                        )
-                    )
+                            $query->expr()->eq(
+                                'eztags.main_language_id',
+                                $this->connection->getDatabasePlatform()->getBitAndComparisonExpression(
+                                    'eztags_keyword.language_id',
+                                    -2, // -2 == PHP_INT_MAX << 1
+                                ),
+                            ),
+                        ),
+                    ),
                 );
             } else {
-                $query->where(
-                    $query->expr->in(
-                        $this->handler->quoteColumn('locale', 'eztags_keyword'),
-                        $translations
-                    )
+                $query->andWhere(
+                    $query->expr()->in(
+                        'eztags_keyword.locale',
+                        [':locale'],
+                    ),
                 );
             }
+
+            $query->setParameter('locale', $translations, ArrayParameterType::STRING);
         }
 
         return $query;
@@ -1264,81 +1068,52 @@ class DoctrineDatabase extends Gateway
 
     /**
      * Inserts keywords for tag with provided tag ID.
-     *
-     * @param mixed $tagId
-     * @param array $keywords
-     * @param string $mainLanguageCode
-     * @param bool $alwaysAvailable
      */
-    protected function insertTagKeywords($tagId, array $keywords, $mainLanguageCode, $alwaysAvailable)
+    private function insertTagKeywords(int $tagId, array $keywords, string $mainLanguageCode, bool $alwaysAvailable): void
     {
         foreach ($keywords as $languageCode => $keyword) {
-            $query = $this->handler->createInsertQuery();
+            $query = $this->connection->createQueryBuilder();
             $query
-                ->insertInto($this->handler->quoteTable('eztags_keyword'))
-                ->set(
-                    $this->handler->quoteColumn('keyword_id'),
-                    $query->bindValue($tagId, null, PDO::PARAM_INT)
-                )->set(
-                    $this->handler->quoteColumn('language_id'),
-                    $query->bindValue(
-                        $this->languageHandler->loadByLanguageCode(
-                            $languageCode
-                        )->id + (int) ($languageCode === $mainLanguageCode && $alwaysAvailable),
-                        null,
-                        PDO::PARAM_INT
-                    )
-                )->set(
-                    $this->handler->quoteColumn('keyword'),
-                    $query->bindValue($keyword, null, PDO::PARAM_STR)
-                )->set(
-                    $this->handler->quoteColumn('locale'),
-                    $query->bindValue($languageCode, null, PDO::PARAM_STR)
-                )->set(
-                    $this->handler->quoteColumn('status'),
-                    $query->bindValue(1, null, PDO::PARAM_INT)
-                );
+                ->insert('eztags_keyword')
+                ->setValue(
+                    'keyword_id',
+                    ':keyword_id',
+                )->setValue(
+                    'language_id',
+                    ':language_id',
+                )->setValue(
+                    'keyword',
+                    ':keyword',
+                )->setValue(
+                    'locale',
+                    ':locale',
+                )->setValue(
+                    'status',
+                    ':status',
+                )->setParameter('keyword_id', $tagId, Types::INTEGER)
+                ->setParameter(
+                    'language_id',
+                    $this->languageHandler->loadByLanguageCode(
+                        $languageCode,
+                    )->id + (int) ($languageCode === $mainLanguageCode && $alwaysAvailable),
+                    Types::INTEGER,
+                )
+                ->setParameter('keyword', $keyword, Types::STRING)
+                ->setParameter('locale', $languageCode, Types::STRING)
+                ->setParameter('status', 1, Types::INTEGER);
 
-            $query->prepare()->execute();
+            $query->executeStatement();
         }
     }
 
     /**
      * Returns the path string of a synonym for main tag path string.
-     *
-     * @param mixed $synonymId
-     * @param string $mainTagPathString
-     *
-     * @return string
      */
-    protected function getSynonymPathString($synonymId, $mainTagPathString)
+    private function getSynonymPathString(int $synonymId, string $mainTagPathString): string
     {
-        $pathStringElements = explode('/', trim($mainTagPathString, '/'));
+        $pathStringElements = explode('/', mb_trim($mainTagPathString, '/'));
         array_pop($pathStringElements);
 
-        return (!empty($pathStringElements) ? '/' . implode('/', $pathStringElements) : '') . '/' . (int) $synonymId . '/';
-    }
-
-    /**
-     * Generates a language mask for provided keywords.
-     *
-     * @param string[] $keywords
-     * @param bool $alwaysAvailable
-     *
-     * @return int
-     */
-    protected function generateLanguageMask(array $keywords, $alwaysAvailable = true)
-    {
-        $languages = [];
-
-        foreach ($keywords as $languageCode => $keyword) {
-            $languages[$languageCode] = true;
-        }
-
-        if ($alwaysAvailable) {
-            $languages['always-available'] = true;
-        }
-
-        return $this->languageMaskGenerator->generateLanguageMask($languages);
+        return (count($pathStringElements) > 0 ? '/' . implode('/', $pathStringElements) : '') . '/' . $synonymId . '/';
     }
 }

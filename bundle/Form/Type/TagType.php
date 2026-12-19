@@ -1,17 +1,16 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Form\Type;
 
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
 
-class TagType extends AbstractType
+final class TagType extends AbstractType
 {
-    /**
-     * {@inheritdoc}
-     */
-    public function buildForm(FormBuilderInterface $builder, array $options)
+    public function buildForm(FormBuilderInterface $builder, array $options): void
     {
         $builder
             ->add(
@@ -19,7 +18,7 @@ class TagType extends AbstractType
                 TextType::class,
                 [
                     'label' => 'tag.tag_name',
-                ]
+                ],
             )
             ->add(
                 'alwaysAvailable',
@@ -27,7 +26,7 @@ class TagType extends AbstractType
                 [
                     'label' => 'tag.translations.always_available',
                     'required' => false,
-                ]
+                ],
             )
             ->add(
                 'remoteId',
@@ -35,7 +34,7 @@ class TagType extends AbstractType
                 [
                     'label' => 'tag.remote_id',
                     'required' => false,
-                ]
+                ],
             );
     }
 }

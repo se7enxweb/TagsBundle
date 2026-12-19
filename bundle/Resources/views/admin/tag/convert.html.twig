@@ -1,11 +1,11 @@
-{% extends eztags_admin.pageLayoutTemplate %}
+{% extends netgen_tags_admin.pageLayoutTemplate %}
 
-{% trans_default_domain 'eztags_admin' %}
+{% trans_default_domain 'netgen_tags_admin' %}
 
-{% form_theme form '@NetgenTags/form/eztags.html.twig' %}
+{% form_theme form '@NetgenTags/form/tags.html.twig' %}
 
 {% block content %}
-    <h2 class="tag-title">{{ 'tag.convert.title'|trans }}: {{ netgen_tags_tag_keyword(tag) }} [{{ tag.id }}]</h2>
+    <h2 class="tag-title">{{ 'tag.convert.title'|trans }}: {{ tag.keyword }} [{{ tag.id }}]</h2>
 
     {{ form_start(form) }}
         {{ form_widget(form) }}

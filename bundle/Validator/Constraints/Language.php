@@ -1,23 +1,17 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Validator\Constraints;
 
 use Symfony\Component\Validator\Constraint;
 
-class Language extends Constraint
+final class Language extends Constraint
 {
-    /**
-     * @var string
-     */
-    public $message = 'eztags.language.no_language';
+    public string $message = 'netgen_tags.language.no_language';
 
-    /**
-     * Returns the name of the class that validates this constraint.
-     *
-     * @return string
-     */
-    public function validatedBy()
+    public function validatedBy(): string
     {
-        return 'eztags_language';
+        return 'netgen_tags_language';
     }
 }

@@ -1,33 +1,45 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Tests\Core\Search\Legacy\Content;
 
-use eZ\Publish\API\Repository\Values\Content\LocationQuery;
-use eZ\Publish\API\Repository\Values\Content\Query;
-use eZ\Publish\API\Repository\Values\Content\Query\SortClause;
-use eZ\Publish\Core\Persistence\Legacy\Content\Location\Mapper as LocationMapper;
-use eZ\Publish\Core\Persistence\Legacy\Content\Mapper as ContentMapper;
-use eZ\Publish\Core\Persistence\Legacy\Tests\Content\LanguageAwareTestCase;
-use eZ\Publish\Core\Search\Legacy\Content;
-use eZ\Publish\Core\Search\Legacy\Content\Common\Gateway\CriteriaConverter;
-use eZ\Publish\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler as CommonCriterionHandler;
-use eZ\Publish\Core\Search\Legacy\Content\Common\Gateway\SortClauseConverter;
-use eZ\Publish\Core\Search\Legacy\Content\Common\Gateway\SortClauseHandler as CommonSortClauseHandler;
-use eZ\Publish\Core\Search\Legacy\Content\Location\Gateway\SortClauseHandler as LocationSortClauseHandler;
-use eZ\Publish\SPI\Persistence\Content\Location as SPILocation;
+use Doctrine\DBAL\Connection;
+use Ibexa\Contracts\Core\Persistence\Content\Location as IbexaLocation;
+use Ibexa\Contracts\Core\Repository\Values\Content\LocationQuery;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause;
+use Ibexa\Contracts\Core\Repository\Values\Content\Search\SearchHit;
+use Ibexa\Contracts\Core\Repository\Values\Content\Search\SearchResult;
+use Ibexa\Core\Persistence\Legacy\Content\Location\Mapper as LocationMapper;
+use Ibexa\Core\Persistence\Legacy\Content\Mapper as ContentMapper;
+use Ibexa\Core\Search\Legacy\Content;
+use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriteriaConverter;
+use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler as CommonCriterionHandler;
+use Ibexa\Core\Search\Legacy\Content\Common\Gateway\SortClauseConverter;
+use Ibexa\Core\Search\Legacy\Content\Common\Gateway\SortClauseHandler as CommonSortClauseHandler;
+use Ibexa\Core\Search\Legacy\Content\Handler;
+use Ibexa\Core\Search\Legacy\Content\Location\Gateway\SortClauseHandler as LocationSortClauseHandler;
+use Ibexa\Tests\Core\Persistence\Legacy\Content\LanguageAwareTestCase;
 use Netgen\TagsBundle\API\Repository\Values\Content\Query\Criterion;
 use Netgen\TagsBundle\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler\Tags\TagId as TagIdCriterionHandler;
 use Netgen\TagsBundle\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler\Tags\TagKeyword as TagKeywordCriterionHandler;
+use PHPUnit\Framework\MockObject\MockObject;
+
+use function array_filter;
+use function array_map;
+use function array_values;
+use function file_get_contents;
+use function preg_split;
+use function sort;
 
 /**
- * Test case for legacy location search handler with Tags criteria.
- *
  * @todo Test with criterion target
  * @todo Test TagKeyword criterion with languages/translations
  */
-class HandlerLocationTest extends LanguageAwareTestCase
+final class HandlerLocationTest extends LanguageAwareTestCase
 {
-    protected static $setUp = false;
+    private static Connection $dbConnection;
 
     /**
      * Only set up once for these read only tests on a large fixture.
@@ -36,31 +48,35 @@ class HandlerLocationTest extends LanguageAwareTestCase
      * time, which is not required to spent, since we are only reading from the
      * database anyways.
      */
-    public function setUp()
+    protected function setUp(): void
     {
-        if (!self::$setUp) {
+        if (!isset(self::$dbConnection)) {
             parent::setUp();
-            $this->insertDatabaseFixture(__DIR__ . '/../../../../../vendor/ezsystems/ezpublish-kernel/eZ/Publish/Core/Search/Legacy/Tests/_fixtures/full_dump.php');
-            self::$setUp = $this->handler;
+            $this->insertDatabaseFixture(__DIR__ . '/../../../../../vendor/ibexa/core/tests/lib/Search/Legacy/_fixtures/full_dump.php');
+            self::$dbConnection = $this->getDatabaseConnection();
 
-            $handler = $this->getDatabaseHandler();
+            $dbConnection = $this->getDatabaseConnection();
 
             $schema = __DIR__ . '/../../../../_fixtures/schema/schema.' . $this->db . '.sql';
 
-            $queries = array_filter(preg_split('(;\\s*$)m', file_get_contents($schema)));
+            $queries = preg_split('(;\s*$)m', (string) file_get_contents($schema));
+
+            if (!is_array($queries)) {
+                return;
+            }
+
+            $queries = array_filter($queries, static fn (?string $query): bool => $query !== null && $query !== '');
             foreach ($queries as $query) {
-                $handler->exec($query);
+                $dbConnection->executeStatement($query);
             }
 
             $this->insertDatabaseFixture(__DIR__ . '/../../../../_fixtures/tags_tree.php');
-            $this->insertDatabaseFixture(__DIR__ . '/../../../../_fixtures/object_attributes.php');
-            $this->insertDatabaseFixture(__DIR__ . '/../../../../_fixtures/class_attributes.php');
-        } else {
-            $this->handler = self::$setUp;
+            $this->insertDatabaseFixture(__DIR__ . '/../../../../_fixtures/content_fields.php');
+            $this->insertDatabaseFixture(__DIR__ . '/../../../../_fixtures/content_type_field_definitions.php');
         }
     }
 
-    public function testTagIdFilter()
+    public function testTagIdFilter(): void
     {
         $this->assertSearchResults(
             [59, 62],
@@ -70,13 +86,13 @@ class HandlerLocationTest extends LanguageAwareTestCase
                         'filter' => new Criterion\TagId(40),
                         'limit' => 10,
                         'sortClauses' => [new SortClause\Location\Id()],
-                    ]
-                )
-            )
+                    ],
+                ),
+            ),
         );
     }
 
-    public function testTagIdFilterWithTarget()
+    public function testTagIdFilterWithTarget(): void
     {
         $this->assertSearchResults(
             [59],
@@ -86,13 +102,13 @@ class HandlerLocationTest extends LanguageAwareTestCase
                         'filter' => new Criterion\TagId(61),
                         'limit' => 10,
                         'sortClauses' => [new SortClause\Location\Id()],
-                    ]
-                )
-            )
+                    ],
+                ),
+            ),
         );
     }
 
-    public function testTagIdFilterIn()
+    public function testTagIdFilterIn(): void
     {
         $this->assertSearchResults(
             [59, 62, 63],
@@ -102,13 +118,13 @@ class HandlerLocationTest extends LanguageAwareTestCase
                         'filter' => new Criterion\TagId([40, 41]),
                         'limit' => 10,
                         'sortClauses' => [new SortClause\Location\Id()],
-                    ]
-                )
-            )
+                    ],
+                ),
+            ),
         );
     }
 
-    public function testTagIdFilterWithLogicalAnd()
+    public function testTagIdFilterWithLogicalAnd(): void
     {
         $this->assertSearchResults(
             [59],
@@ -119,17 +135,17 @@ class HandlerLocationTest extends LanguageAwareTestCase
                             [
                                 new Criterion\TagId(16),
                                 new Criterion\TagId(40),
-                            ]
+                            ],
                         ),
                         'limit' => 10,
                         'sortClauses' => [new SortClause\Location\Id()],
-                    ]
-                )
-            )
+                    ],
+                ),
+            ),
         );
     }
 
-    public function testTagKeywordFilter()
+    public function testTagKeywordFilter(): void
     {
         $this->assertSearchResults(
             [59, 62],
@@ -139,13 +155,13 @@ class HandlerLocationTest extends LanguageAwareTestCase
                         'filter' => new Criterion\TagKeyword(Query\Criterion\Operator::EQ, 'eztags'),
                         'limit' => 10,
                         'sortClauses' => [new SortClause\ContentId()],
-                    ]
-                )
-            )
+                    ],
+                ),
+            ),
         );
     }
 
-    public function testTagKeywordFilterWithTarget()
+    public function testTagKeywordFilterWithTarget(): void
     {
         $this->assertSearchResults(
             [59],
@@ -155,13 +171,13 @@ class HandlerLocationTest extends LanguageAwareTestCase
                         'filter' => new Criterion\TagKeyword(Query\Criterion\Operator::EQ, 'template', 'tags'),
                         'limit' => 10,
                         'sortClauses' => [new SortClause\ContentId()],
-                    ]
-                )
-            )
+                    ],
+                ),
+            ),
         );
     }
 
-    public function testTagKeywordFilterIn()
+    public function testTagKeywordFilterIn(): void
     {
         $this->assertSearchResults(
             [59, 62, 63],
@@ -171,13 +187,13 @@ class HandlerLocationTest extends LanguageAwareTestCase
                         'filter' => new Criterion\TagKeyword(Query\Criterion\Operator::IN, ['eztags', 'cms']),
                         'limit' => 10,
                         'sortClauses' => [new SortClause\ContentId()],
-                    ]
-                )
-            )
+                    ],
+                ),
+            ),
         );
     }
 
-    public function testTagKeywordFilterInWithLogicalAnd()
+    public function testTagKeywordFilterInWithLogicalAnd(): void
     {
         $this->assertSearchResults(
             [59],
@@ -188,17 +204,17 @@ class HandlerLocationTest extends LanguageAwareTestCase
                             [
                                 new Criterion\TagKeyword(Query\Criterion\Operator::EQ, 'mobile'),
                                 new Criterion\TagKeyword(Query\Criterion\Operator::EQ, 'eztags'),
-                            ]
+                            ],
                         ),
                         'limit' => 10,
                         'sortClauses' => [new SortClause\ContentId()],
-                    ]
-                )
-            )
+                    ],
+                ),
+            ),
         );
     }
 
-    public function testTagKeywordFilterLike()
+    public function testTagKeywordFilterLike(): void
     {
         $this->assertSearchResults(
             [59, 60, 61, 62],
@@ -208,25 +224,21 @@ class HandlerLocationTest extends LanguageAwareTestCase
                         'filter' => new Criterion\TagKeyword(Query\Criterion\Operator::LIKE, '%e%'),
                         'limit' => 10,
                         'sortClauses' => [new SortClause\ContentId()],
-                    ]
-                )
-            )
+                    ],
+                ),
+            ),
         );
     }
 
     /**
-     * Assert search results.
-     *
      * @param int[] $expectedIds
-     * @param \eZ\Publish\API\Repository\Values\Content\Search\SearchResult $searchResult
+     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Search\SearchResult<\Ibexa\Contracts\Core\Persistence\Content\Location> $searchResult
      */
-    protected function assertSearchResults($expectedIds, $searchResult)
+    private function assertSearchResults(array $expectedIds, SearchResult $searchResult): void
     {
         $ids = array_map(
-            static function ($hit) {
-                return $hit->valueObject->id;
-            },
-            $searchResult->searchHits
+            static fn (SearchHit $hit): int => $hit->valueObject->id,
+            $searchResult->searchHits,
         );
 
         sort($ids);
@@ -239,68 +251,58 @@ class HandlerLocationTest extends LanguageAwareTestCase
      *
      * This method returns a fully functional search handler to perform tests
      * on.
-     *
-     * @return \eZ\Publish\Core\Search\Legacy\Content\Handler
      */
-    protected function getContentSearchHandler()
+    private function getContentSearchHandler(): Handler
     {
-        return new Content\Handler(
+        return new Handler(
             $this->createMock(Content\Gateway::class),
             new Content\Location\Gateway\DoctrineDatabase(
-                $this->getDatabaseHandler(),
+                $this->getDatabaseConnection(),
                 new CriteriaConverter(
                     [
-                        new TagIdCriterionHandler($this->getDatabaseHandler()),
-                        new TagKeywordCriterionHandler($this->getDatabaseHandler()),
-                        new CommonCriterionHandler\ContentId($this->getDatabaseHandler()),
-                        new CommonCriterionHandler\LogicalAnd($this->getDatabaseHandler()),
-                        new CommonCriterionHandler\MatchAll($this->getDatabaseHandler()),
-                    ]
+                        new TagIdCriterionHandler($this->getDatabaseConnection()),
+                        new TagKeywordCriterionHandler($this->getDatabaseConnection()),
+                        new CommonCriterionHandler\ContentId($this->getDatabaseConnection()),
+                        new CommonCriterionHandler\LogicalAnd($this->getDatabaseConnection()),
+                        new CommonCriterionHandler\MatchAll($this->getDatabaseConnection()),
+                    ],
                 ),
                 new SortClauseConverter(
                     [
-                        new LocationSortClauseHandler\Location\Id($this->getDatabaseHandler()),
-                        new CommonSortClauseHandler\ContentId($this->getDatabaseHandler()),
-                    ]
+                        new LocationSortClauseHandler\Location\Id($this->getDatabaseConnection()),
+                        new CommonSortClauseHandler\ContentId($this->getDatabaseConnection()),
+                    ],
                 ),
-                $this->getLanguageHandler()
+                $this->getLanguageHandler(),
             ),
             $this->createMock(Content\WordIndexer\Gateway::class),
             $this->createMock(ContentMapper::class),
             $this->getLocationMapperMock(),
             $this->getLanguageHandler(),
-            $this->createMock(Content\Mapper\FullTextMapper::class)
+            $this->createMock(Content\Mapper\FullTextMapper::class),
         );
     }
 
-    /**
-     * Returns a location mapper mock.
-     *
-     * @return \eZ\Publish\Core\Persistence\Legacy\Content\Location\Mapper
-     */
-    protected function getLocationMapperMock()
+    private function getLocationMapperMock(): MockObject&LocationMapper
     {
-        $mapperMock = $this->createMock(
-            LocationMapper::class,
-            ['createLocationsFromRows']
-        );
+        $mapperMock = $this->createMock(LocationMapper::class);
+
         $mapperMock
-            ->expects(self::any())
             ->method('createLocationsFromRows')
             ->with(self::isType('array'))
             ->willReturnCallback(
-                static function ($rows) {
+                static function (array $rows): array {
                     $locations = [];
                     foreach ($rows as $row) {
                         $locationId = (int) $row['node_id'];
                         if (!isset($locations[$locationId])) {
-                            $locations[$locationId] = new SPILocation();
+                            $locations[$locationId] = new IbexaLocation();
                             $locations[$locationId]->id = $locationId;
                         }
                     }
 
                     return array_values($locations);
-                }
+                },
             );
 
         return $mapperMock;

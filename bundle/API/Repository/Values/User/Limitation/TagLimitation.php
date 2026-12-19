@@ -1,19 +1,16 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\API\Repository\Values\User\Limitation;
 
-use eZ\Publish\API\Repository\Values\User\Limitation;
+use Ibexa\Contracts\Core\Repository\Values\User\Limitation;
 
-class TagLimitation extends Limitation
+final class TagLimitation extends Limitation
 {
-    const TAG = 'Tag';
+    public const string TAG = 'Tag';
 
-    /**
-     * Returns the limitation identifier.
-     *
-     * @return string
-     */
-    public function getIdentifier()
+    public function getIdentifier(): string
     {
         return self::TAG;
     }

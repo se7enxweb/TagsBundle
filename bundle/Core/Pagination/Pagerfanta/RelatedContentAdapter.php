@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Netgen\TagsBundle\Core\Pagination\Pagerfanta;
 
+use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
 use Netgen\TagsBundle\API\Repository\TagsService;
 use Netgen\TagsBundle\API\Repository\Values\Tags\Tag;
 use Pagerfanta\Adapter\AdapterInterface;
@@ -9,108 +12,65 @@ use Pagerfanta\Adapter\AdapterInterface;
 /**
  * Pagerfanta adapter for content related to a tag.
  * Will return results as content objects.
+ *
+ * @implements \Pagerfanta\Adapter\AdapterInterface<\Ibexa\Contracts\Core\Repository\Values\Content\Content|\Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo>
  */
-class RelatedContentAdapter implements AdapterInterface, TagAdapterInterface
+final class RelatedContentAdapter implements AdapterInterface, TagAdapterInterface
 {
-    /**
-     * @var \Netgen\TagsBundle\API\Repository\Values\Tags\Tag
-     */
-    protected $tag;
+    private Tag $tag;
+
+    private int $nbResults;
 
     /**
-     * @var \Netgen\TagsBundle\API\Repository\TagsService
+     * @var \Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause[]
      */
-    protected $tagsService;
+    private array $sortClauses = [];
 
     /**
-     * @var bool
+     * @var \Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion[]
      */
-    protected $returnContentInfo;
+    private array $additionalCriteria = [];
 
-    /**
-     * @var int
-     */
-    protected $nbResults;
+    public function __construct(
+        private TagsService $tagsService,
+        private ConfigResolverInterface $configResolver,
+    ) {}
 
-    /**
-     * @var \eZ\Publish\API\Repository\Values\Content\Query\SortClause[]
-     */
-    protected $sortClauses = [];
-
-    /**
-     * @var \eZ\Publish\API\Repository\Values\Content\Query\Criterion[]
-     */
-    protected $additionalCriteria = [];
-
-    /**
-     * Constructor.
-     *
-     * @param \Netgen\TagsBundle\API\Repository\TagsService $tagsService
-     * @param bool $returnContentInfo
-     */
-    public function __construct(TagsService $tagsService, $returnContentInfo = true)
-    {
-        $this->tagsService = $tagsService;
-        $this->returnContentInfo = (bool) $returnContentInfo;
-    }
-
-    /**
-     * Sets the tag to the adapter.
-     *
-     * @param \Netgen\TagsBundle\API\Repository\Values\Tags\Tag $tag
-     */
-    public function setTag(Tag $tag)
+    public function setTag(Tag $tag): void
     {
         $this->tag = $tag;
     }
 
     /**
-     * @param \eZ\Publish\API\Repository\Values\Content\Query\SortClause[] $sortClauses
+     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause[] $sortClauses
      */
-    public function setSortClauses(array $sortClauses)
+    public function setSortClauses(array $sortClauses): void
     {
         $this->sortClauses = $sortClauses;
     }
 
     /**
-     * Sets additional criteria to be used in search.
-     *
-     * @param \eZ\Publish\API\Repository\Values\Content\Query\Criterion[] $additionalCriteria
+     * @param \Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion[] $additionalCriteria
      */
-    public function setAdditionalCriteria(array $additionalCriteria = [])
+    public function setAdditionalCriteria(array $additionalCriteria = []): void
     {
         $this->additionalCriteria = $additionalCriteria;
     }
 
-    /**
-     * Returns the number of results.
-     *
-     * @return int The number of results
-     */
-    public function getNbResults()
+    public function getNbResults(): int
     {
-        if (!$this->tag instanceof Tag) {
+        if (!isset($this->tag)) {
             return 0;
         }
 
-        if (!isset($this->nbResults)) {
-            $this->nbResults = $this->tagsService->getRelatedContentCount($this->tag, $this->additionalCriteria);
-        }
+        $this->nbResults = $this->nbResults ?? $this->tagsService->getRelatedContentCount($this->tag, $this->additionalCriteria);
 
         return $this->nbResults;
     }
 
-    /**
-     * Returns an slice of the results.
-     *
-     * @param int $offset The offset
-     * @param int $length The length
-     *
-     * @return \eZ\Publish\API\Repository\Values\Content\Content[]
-     */
-    public function getSlice($offset, $length)
+    public function getSlice($offset, $length): iterable
     {
-        if (!$this->tag instanceof Tag) {
+        if (!isset($this->tag)) {
             return [];
         }
 
@@ -118,14 +78,12 @@ class RelatedContentAdapter implements AdapterInterface, TagAdapterInterface
             $this->tag,
             $offset,
             $length,
-            $this->returnContentInfo,
+            $this->configResolver->getParameter('tag_view.related_content_list.return_content_info', 'netgen_tags'),
             $this->additionalCriteria,
-            $this->sortClauses
+            $this->sortClauses,
         );
 
-        if (!isset($this->nbResults)) {
-            $this->nbResults = $this->tagsService->getRelatedContentCount($this->tag, $this->additionalCriteria);
-        }
+        $this->nbResults = $this->nbResults ?? $this->tagsService->getRelatedContentCount($this->tag, $this->additionalCriteria);
 
         return $relatedContent;
     }
