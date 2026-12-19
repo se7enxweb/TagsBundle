@@ -17,12 +17,12 @@ class Version
 
     public const RELEASE = self::MAJOR_VERSION . '.' . self::MINOR_VERSION . '.' . self::RELEASE_VERSION . self::EXTRA_VERSION;
 
-    public static function VERSION()
+    public static function VERSION(): string
     {
         return static::RELEASE;
     }
 
-    public static function apiVersion()
+    public static function apiVersion(): string
     {
         return static::RELEASE;
     }
