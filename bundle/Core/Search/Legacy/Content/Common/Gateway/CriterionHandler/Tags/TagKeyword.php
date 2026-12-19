@@ -53,7 +53,7 @@ final class TagKeyword extends Tags
                 't4',
                 (string) $queryBuilder->expr()->and(
                     $queryBuilder->expr()->eq('t3.id', 't4.keyword_id'),
-                    $queryBuilder->expr()->eq('t4.status', 1),
+                    $queryBuilder->expr()->eq('t4.status', '1'),
                 ),
             );
 
