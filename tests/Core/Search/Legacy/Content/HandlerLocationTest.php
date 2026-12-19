@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Netgen\TagsBundle\Tests\Core\Search\Legacy\Content;
 
+use Ibexa\Core\Persistence\Doctrine\JoinedTablesTracker;
 use Doctrine\DBAL\Connection;
 use Ibexa\Contracts\Core\Persistence\Content\Location as IbexaLocation;
 use Ibexa\Contracts\Core\Repository\Values\Content\LocationQuery;
@@ -260,11 +261,11 @@ final class HandlerLocationTest extends LanguageAwareTestCase
                 $this->getDatabaseConnection(),
                 new CriteriaConverter(
                     [
-                        new TagIdCriterionHandler($this->getDatabaseConnection()),
-                        new TagKeywordCriterionHandler($this->getDatabaseConnection()),
-                        new CommonCriterionHandler\ContentId($this->getDatabaseConnection()),
-                        new CommonCriterionHandler\LogicalAnd($this->getDatabaseConnection()),
-                        new CommonCriterionHandler\MatchAll($this->getDatabaseConnection()),
+                        new TagIdCriterionHandler($this->getDatabaseConnection(), new JoinedTablesTracker()),
+                        new TagKeywordCriterionHandler($this->getDatabaseConnection(), new JoinedTablesTracker()),
+                        new CommonCriterionHandler\ContentId($this->getDatabaseConnection(), new JoinedTablesTracker()),
+                        new CommonCriterionHandler\LogicalAnd($this->getDatabaseConnection(), new JoinedTablesTracker()),
+                        new CommonCriterionHandler\MatchAll($this->getDatabaseConnection(), new JoinedTablesTracker()),
                     ],
                 ),
                 new SortClauseConverter(
