@@ -58,7 +58,7 @@
     "autoload-dev": {
         "psr-4": {
             "Netgen\\TagsBundle\\Tests\\": "tests/",
-            "Ibexa\\Tests\\Solr\\": "vendor/ibexa/solr/tests/lib"
+            "Ibexa\\Tests\\Solr\\": "vendor/se7enxweb/solr/tests/lib"
         }
     },
     "config": {
