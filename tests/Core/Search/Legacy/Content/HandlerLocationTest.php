@@ -52,7 +52,7 @@ final class HandlerLocationTest extends LanguageAwareTestCase
     {
         if (!isset(self::$dbConnection)) {
             parent::setUp();
-            $this->insertDatabaseFixture(__DIR__ . '/../../../../../vendor/ibexa/core/tests/lib/Search/Legacy/_fixtures/full_dump.php');
+            $this->insertDatabaseFixture(__DIR__ . '/../../../../../vendor/se7enxweb/exponential-platform-dxp-core/tests/lib/Search/Legacy/_fixtures/full_dump.php');
             self::$dbConnection = $this->getDatabaseConnection();
 
             $dbConnection = $this->getDatabaseConnection();
