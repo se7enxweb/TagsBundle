@@ -3,7 +3,7 @@
 namespace Netgen\TagsBundle;
 
 /**
- * Version class for Netgen Tags Bundle
+ * Version class for Netgen Tags Bundle.
  */
 class Version
 {

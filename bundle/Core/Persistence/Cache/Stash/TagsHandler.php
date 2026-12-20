@@ -234,7 +234,7 @@ class TagsHandler implements TagsHandlerInterface
 
         $this->tagsHandler->merge($tagId, $targetTagId);
 
-        $this->cache->clear('tag'); //TIMBER!
+        $this->cache->clear('tag'); // TIMBER!
     }
 
     public function copySubtree($sourceId, $destinationParentId)
@@ -243,7 +243,7 @@ class TagsHandler implements TagsHandlerInterface
 
         $return = $this->tagsHandler->copySubtree($sourceId, $destinationParentId);
 
-        $this->cache->clear('tag'); //TIMBER!
+        $this->cache->clear('tag'); // TIMBER!
 
         return $return;
     }
@@ -254,7 +254,7 @@ class TagsHandler implements TagsHandlerInterface
 
         $return = $this->tagsHandler->moveSubtree($sourceId, $destinationParentId);
 
-        $this->cache->clear('tag'); //TIMBER!
+        $this->cache->clear('tag'); // TIMBER!
 
         return $return;
     }
@@ -264,7 +264,7 @@ class TagsHandler implements TagsHandlerInterface
         $this->logger->logCall(__METHOD__, ['tag' => $tagId]);
         $this->tagsHandler->deleteTag($tagId);
 
-        $this->cache->clear('tag'); //TIMBER!
+        $this->cache->clear('tag'); // TIMBER!
     }
 
     protected function clearTagCache($tagIdToClear)

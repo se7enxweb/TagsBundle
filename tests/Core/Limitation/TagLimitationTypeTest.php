@@ -23,6 +23,7 @@ class TagLimitationTypeTest extends Base
      * @var \Netgen\TagsBundle\SPI\Persistence\Tags\Handler|\PHPUnit_Framework_MockObject_MockObject
      */
     protected $tagsHandlerMock;
+
     /**
      * @var \eZ\Publish\SPI\Persistence\Handler|\PHPUnit_Framework_MockObject_MockObject
      */
@@ -36,7 +37,7 @@ class TagLimitationTypeTest extends Base
     /**
      * Setup Tags Handler mock.
      */
-    public function setUp()
+    public function setUp(): void
     {
         parent::setUp();
 
@@ -48,7 +49,7 @@ class TagLimitationTypeTest extends Base
     /**
      * Tear down Location Handler mock.
      */
-    public function tearDown()
+    public function tearDown(): void
     {
         $this->tagsHandlerMock = null;
         parent::tearDown();
@@ -148,13 +149,14 @@ class TagLimitationTypeTest extends Base
     /**
      * @depends testConstruct
      * @dataProvider providerForTestAcceptValueException
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\InvalidArgumentException
      *
      * @param \eZ\Publish\API\Repository\Values\User\Limitation $limitation
      * @param \Netgen\TagsBundle\Core\Limitation\TagLimitationType $limitationType
      */
     public function testAcceptValueException(Limitation $limitation, TagLimitationType $limitationType)
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\InvalidArgumentException::class);
+
         $limitationType->acceptValue($limitation);
     }
 
@@ -285,7 +287,7 @@ class TagLimitationTypeTest extends Base
         $value = $limitationType->buildValue($expected);
 
         self::assertInstanceOf(TagLimitation::class, $value);
-        self::assertInternalType('array', $value->limitationValues);
+        self::assertIsArray($value->limitationValues);
         self::assertSame($expected, $value->limitationValues);
     }
 
@@ -328,7 +330,7 @@ class TagLimitationTypeTest extends Base
 
         $value = $limitationType->evaluate($limitation, $this->userMock, $object);
 
-        self::assertInternalType('boolean', $value);
+        self::assertIsBool($value);
         self::assertSame($expected, $value);
     }
 
@@ -354,10 +356,11 @@ class TagLimitationTypeTest extends Base
     /**
      * @depends testConstruct
      * @dataProvider providerForTestEvaluateInvalidArgument
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\InvalidArgumentException
      */
     public function testEvaluateInvalidArgument(Limitation $limitation, ValueObject $object, TagLimitationType $limitationType)
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\InvalidArgumentException::class);
+
         $this->userMock->expects(self::never())->method(self::anything());
 
         $limitationType->evaluate($limitation, $this->userMock, $object);
@@ -365,12 +368,13 @@ class TagLimitationTypeTest extends Base
 
     /**
      * @depends testConstruct
-     * @expectedException \RuntimeException
      *
      * @param \Netgen\TagsBundle\Core\Limitation\TagLimitationType $limitationType
      */
     public function testGetCriterionInvalidValue(TagLimitationType $limitationType)
     {
+        $this->expectException(\RuntimeException::class);
+
         $limitationType->getCriterion(
             new TagLimitation([]),
             $this->userMock
@@ -391,8 +395,8 @@ class TagLimitationTypeTest extends Base
         );
 
         self::assertInstanceOf(TagId::class, $criterion);
-        self::assertInternalType('array', $criterion->value);
-        self::assertInternalType('string', $criterion->operator);
+        self::assertIsArray($criterion->value);
+        self::assertIsString($criterion->operator);
         self::assertSame(Operator::EQ, $criterion->operator);
         self::assertSame([1], $criterion->value);
     }
@@ -411,20 +415,21 @@ class TagLimitationTypeTest extends Base
         );
 
         self::assertInstanceOf(TagId::class, $criterion);
-        self::assertInternalType('array', $criterion->value);
-        self::assertInternalType('string', $criterion->operator);
+        self::assertIsArray($criterion->value);
+        self::assertIsString($criterion->operator);
         self::assertSame(Operator::IN, $criterion->operator);
         self::assertSame([1, 2], $criterion->value);
     }
 
     /**
      * @depends testConstruct
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\NotImplementedException
      *
      * @param \Netgen\TagsBundle\Core\Limitation\TagLimitationType $limitationType
      */
     public function testValueSchema(TagLimitationType $limitationType)
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\NotImplementedException::class);
+
         $limitationType->valueSchema();
     }
 }

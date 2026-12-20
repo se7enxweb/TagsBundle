@@ -34,7 +34,7 @@ class Legacy extends BaseLegacy
         $loader = null;
 
         if (!isset(self::$serviceContainer)) {
-            $config = include __DIR__ . '/../../../../vendor/ezsystems/ezpublish-kernel/config.php';
+            $config = include __DIR__ . '/../../../../vendor/se7enxweb/ezpublish-kernel/config.php';
             $installDir = $config['install_dir'];
 
             /** @var \Symfony\Component\DependencyInjection\ContainerBuilder $containerBuilder */

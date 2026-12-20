@@ -23,7 +23,7 @@ class DoctrineDatabaseTest extends TestCase
     /**
      * Sets up the test suite.
      */
-    public function setUp()
+    public function setUp(): void
     {
         parent::setUp();
 
@@ -123,10 +123,11 @@ class DoctrineDatabaseTest extends TestCase
 
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getBasicTagData
-     * @expectedException \eZ\Publish\Core\Base\Exceptions\NotFoundException
      */
     public function testGetBasicTagDataThrowsNotFoundException()
     {
+        $this->expectException(\eZ\Publish\Core\Base\Exceptions\NotFoundException::class);
+
         $this->tagsGateway->getBasicTagData(999);
     }
 
@@ -150,10 +151,11 @@ class DoctrineDatabaseTest extends TestCase
 
     /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getBasicTagDataByRemoteId
-     * @expectedException \eZ\Publish\Core\Base\Exceptions\NotFoundException
      */
     public function testGetBasicTagDataByRemoteIdThrowsNotFoundException()
     {
+        $this->expectException(\eZ\Publish\Core\Base\Exceptions\NotFoundException::class);
+
         $this->tagsGateway->getBasicTagDataByRemoteId('unknown');
     }
 

@@ -1,0 +1,36 @@
+name: Tests
+
+on:
+  push:
+    branches:
+      - 'master'
+      - '[0-9].[0-9]+.x'
+  pull_request: ~
+
+jobs:
+  tests:
+    name: ${{ matrix.php }} / ${{ matrix.phpunit }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # The 7x stack of this line (Exponential kernel 7.5 on 7x Synergy 3.4) installs on PHP 7.3 and 7.4:
+        # symfony-cmf/routing 2.x and ocramius/proxy-manager 2.x stop at PHP 7.4 and 8.0,
+        # and PHPUnit 9.6.33, the first release without advisories, needs PHP 7.3.
+        php: ['7.3', '7.4']
+        phpunit: ['phpunit.xml', 'phpunit-integration-legacy.xml']
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+
+      - run: composer --version
+      - run: composer validate --strict
+
+      - run: composer update --prefer-dist
+
+      - run: vendor/bin/phpunit -c ${{ matrix.phpunit }} --colors=always

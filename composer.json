@@ -20,18 +20,20 @@
     ],
     "require": {
         "php": "^7.2 || ^7.3 || ^8.0 || ^8.3 || ^8.4 || ^8.5",
-        "se7enxweb/ezpublish-kernel": "^7.5.33",
-        "se7enxweb/repository-forms": "^2.5.16",
-        "se7enxweb/ezplatform-solr-search-engine": "^1.6",
-        "se7enxweb/ez-core-extra-bundle": "dev-master",
-        "twig/twig": "^2.16.1"
+        "se7enxweb/ezpublish-kernel": "^7.5.44",
+        "se7enxweb/repository-forms": "^2.5.21",
+        "se7enxweb/ezplatform-solr-search-engine": "^1.7.15",
+        "se7enxweb/ez-core-extra-bundle": "^3.0.3",
+        "se7enxweb/twig": "^2.16.6",
+        "se7enxweb/synergy": "~3.4.62"
+    },
+    "replace": {
+        "netgen/tagsbundle": "self.version"
     },
     "require-dev": {
-        "symfony/var-dumper": "^4.3",
-        "phpunit/phpunit": "^8.2"
+        "phpunit/phpunit": "^9.6.33",
+        "se7enxweb/flysystem": "^1.1.11"
     },
-    "minimum-stability": "dev",
-    "prefer-stable": true,
     "scripts": {
         "test": "@php vendor/bin/phpunit --colors=always",
         "test-integration": "@php vendor/bin/phpunit -c phpunit-integration-legacy.xml --colors=always"
@@ -51,15 +53,87 @@
     "autoload-dev": {
         "psr-4": {
             "Netgen\\TagsBundle\\Tests\\": "tests/",
-            "EzSystems\\EzPlatformSolrSearchEngine\\Tests\\": "vendor/ezsystems/ezplatform-solr-search-engine/tests/lib"
+            "EzSystems\\EzPlatformSolrSearchEngine\\Tests\\": "vendor/se7enxweb/ezplatform-solr-search-engine/tests/lib"
         },
         "files": [
-            "vendor/symfony/var-dumper/Resources/functions/dump.php"
+            "vendor/se7enxweb/synergy/src/Symfony/Component/VarDumper/Resources/functions/dump.php"
         ]
     },
     "extra": {
         "branch-alias": {
             "dev-master": "4.0.x-dev"
+        }
+    },
+    "config": {
+        "audit": {
+            "ignore": {
+                "PKSA-1b51-1qqv-synq": "CVE-2026-133761 on symfony/serializer: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (CsvEncoder bounds header depth and the arrays rows can build).",
+                "PKSA-1mg7-jt5s-rp42": "CVE-2026-149630 on symfony/http-kernel: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (\"{exception}\" in an exception message is no longer interpolated by loggers).",
+                "PKSA-1tmc-rt7x-12w6": "CVE-2026-48806 on twig/twig: Fixed in se7enxweb/twig 2.16.5, which backports the upstream fix to the 2.x line it replaces twig/twig with (dynamic mapping keys are checked for __toString(); the 2.x compiler never string-casts them).",
+                "PKSA-24ph-xkrh-y79j": "CVE-2026-118514 on symfony/http-foundation: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (RequestMatcher allows HEAD whenever GET is allowed).",
+                "PKSA-2c3n-r8dy-r5t2": "CVE-2026-149628 on symfony/http-kernel: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (UriSigner rejects URIs whose parameter names PHP reads differently).",
+                "PKSA-2vy6-qchn-f13r": "CVE-2026-133754 on symfony/routing: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (UrlGenerator rejects host placeholder values with characters not allowed in a host).",
+                "PKSA-2wrf-1xmk-1pky": "CVE-2024-51755 on twig/twig: Fixed in se7enxweb/twig 2.16.5, which backports the upstream fix to the 2.x line it replaces twig/twig with (the sandbox checks ArrayAccess keys and runs its checks before isset()).",
+                "PKSA-365x-2zjk-pt47": "CVE-2025-64500 on symfony/http-foundation: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (the path info always starts with a slash).",
+                "PKSA-3gxv-7xhq-mgmz": "CVE-2026-123339 on symfony/http-kernel: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (RouterListener restores the parent's router context after a sub-request).",
+                "PKSA-3mcc-k66d-pydb": "CVE-2026-46638 on twig/twig: Fixed in se7enxweb/twig 2.16.5, which backports the upstream fix to the 2.x line it replaces twig/twig with (an include inside a sandbox tag checks the allow-lists of a preloaded template when it is rendered).",
+                "PKSA-43dx-xrdt-nw5t": "CVE-2026-151744 on symfony/validator: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (ImageValidator no longer decodes an image it already rejected).",
+                "PKSA-496j-r5k5-v5rj": "CVE-2026-149617 on symfony/http-kernel: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (HttpCache ignores ESI/SSI tags in CDATA sections and comments, and bounds nested includes).",
+                "PKSA-4zzt-jcfh-tjrm": "CVE-2026-149621 on symfony/routing: Not applicable to se7enxweb/synergy 3.4: RedirectController in the 3.4 line has no keepQueryParams option, so the query string never reaches the URL generator.",
+                "PKSA-68kf-8d6f-hdsy": "CVE-2026-123125 on symfony/validator: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (The Ip constraint's private/reserved/public modes reject IPv4-mapped and IPv4-compatible spellings).",
+                "PKSA-7b9s-mkdg-qfhs": "CVE-2026-133748 on symfony/http-foundation: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (IpUtils checks IPv4-mapped addresses against IPv4 subnets as their IPv4 host).",
+                "PKSA-82fk-r9k2-m2dx": "CVE-2026-149618 on symfony/http-kernel: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (HttpCache does not apply default_ttl to private responses).",
+                "PKSA-8qgr-1ghh-b84r": "CVE-2026-149619 on symfony/routing: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (Routes made only of optional variables no longer match an empty first segment).",
+                "PKSA-9324-b785-svmw": "CVE-2026-149601 on symfony/http-foundation: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (Memcached, MongoDB and PDO session handlers do not recreate a destroyed session).",
+                "PKSA-9myg-zzdn-22rg": "CVE-2026-123824 on symfony/config: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (XmlUtils::parse() no longer sets validateOnParse).",
+                "PKSA-b14r-zh1d-vdrc": "CVE-2026-45133 on symfony/yaml: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (the YAML parser bounds the nesting depth of blocks and inline collections).",
+                "PKSA-b35n-565h-rs4q": "CVE-2024-50345 on symfony/http-foundation: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (Request::create() rejects URIs with backslashes, CR/LF/TAB or edge control characters).",
+                "PKSA-bf7t-jnpz-492k": "CVE-2026-48784 on symfony/routing: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (the URL generator encodes every . and .. path segment).",
+                "PKSA-dpx1-78wg-1kqs": "CVE-2026-47732 on twig/twig: Fixed in se7enxweb/twig 2.16.5, which backports the upstream fix to the 2.x line it replaces twig/twig with (every node that string-coerces a child declares it and the sandbox checks __toString() there).",
+                "PKSA-fbvq-z33h-r2np": "CVE-2026-48808 on twig/twig: Fixed in se7enxweb/twig 2.16.5, which backports the upstream fix to the 2.x line it replaces twig/twig with (the column filter checks the policy directly, so a source-policy sandbox applies).",
+                "PKSA-ft77-7h5f-p3r6": "CVE-2026-45305 on symfony/yaml: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (the YAML cleanup regexes use possessive quantifiers).",
+                "PKSA-g9zw-qxh8-pq8w": "CVE-2026-48805 on twig/twig: Fixed in se7enxweb/twig 2.16.5, which backports the upstream fix to the 2.x line it replaces twig/twig with (the 2.x filter functions resolve the sandbox state from the calling template's source, as the fixed 3.x wrappers do).",
+                "PKSA-grh8-hvfp-h9pf": "CVE-2026-118515 on symfony/serializer: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (DataUriNormalizer never builds UploadedFile or other SplFileInfo objects from request data).",
+                "PKSA-gw7n-z4yx-7xjt": "CVE-2026-24425 on twig/twig: Fixed in se7enxweb/twig 2.16.5, which backports the upstream fix to the 2.x line it replaces twig/twig with (the arrow checks of sort, filter, map and reduce honour a sandbox enabled by a source policy).",
+                "PKSA-h8hf-ytnd-5t9q": "CVE-2026-46633 on twig/twig: Fixed in se7enxweb/twig 2.16.5, which backports the upstream fix to the 2.x line it replaces twig/twig with (the {% use %} template name is passed to sprintf() instead of a single-quoted PHP literal, and Compiler::string() encodes single quotes).",
+                "PKSA-hjpc-r7p2-zyfx": "CVE-2026-133767 on twig/twig: Fixed in se7enxweb/twig 2.16.6, which backports the upstream fix of 3.31.0 and 3.31.1 to the 2.x line it replaces twig/twig with (the parent expression of an embed tag is set before the node visitors run, so the sandbox checks it).",
+                "PKSA-hr4y-jwk2-1yb9": "CVE-2022-24894 on symfony/http-kernel: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (HttpCache Store drops Set-Cookie before storing a response).",
+                "PKSA-hs2m-ms65-2zgg": "CVE-2026-133771 on twig/twig: Fixed in se7enxweb/twig 2.16.6, which backports the upstream fix of 3.31.0 and 3.31.1 to the 2.x line it replaces twig/twig with (a variable named like a macro import alias of another scope is escaped again).",
+                "PKSA-j2sq-j6vb-cymm": "CVE-2026-149621 on symfony/framework-bundle: Not applicable to se7enxweb/synergy 3.4: RedirectController in the 3.4 line has no keepQueryParams option, so the query string never reaches the URL generator.",
+                "PKSA-jdkn-5s14-sggj": "CVE-2026-149623 on symfony/http-kernel: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (HttpCache revalidates with the cache entry's validators only).",
+                "PKSA-k1tg-4k6j-w4xf": "CVE-2026-133743 on symfony/http-kernel: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (SubRequestHandler trusts 127.0.0.1 only for the sub-request it builds).",
+                "PKSA-kvv6-36cr-fkzb": "CVE-2026-46627 on twig/twig: Resolved in se7enxweb/twig 2.16.5 as upstream resolved it in 3.26.0: the sandbox documentation states that it does not limit CPU, memory or time; untrusted templates are contained at the process level. No sandbox is enabled by the Exponential platforms.",
+                "PKSA-n14z-jjjg-g8vd": "CVE-2026-46635 on twig/twig: Fixed in se7enxweb/twig 2.16.5, which backports the upstream fix to the 2.x line it replaces twig/twig with (the column filter checks the property policy before array_column() reads an object).",
+                "PKSA-n8ny-bp75-h811": "CVE-2026-149622 on symfony/http-foundation: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (All lines of a trusted forwarded header are read as one list).",
+                "PKSA-nktx-f1n1-b4yd": "CVE-2026-123792 on symfony/yaml: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (Possessive patterns and offset matching remove the exponential and quadratic parse times).",
+                "PKSA-nyd8-k74r-fsf2": "CVE-2026-121623 on symfony/serializer: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (DataUriNormalizer lowercases the scheme before opening a data URI).",
+                "PKSA-p2t8-pdtz-xkj4": "CVE-2026-149615 on symfony/serializer: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (Groups declared on an interface no longer leak to the parent class).",
+                "PKSA-pbtx-4qgh-mmkh": "CVE-2026-133746 on symfony/routing: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (UrlGenerator encodes a leading \"//\" and rejects parameters that add dot segments).",
+                "PKSA-pvfq-js7f-y1vd": "CVE-2026-149603 on symfony/http-foundation: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (FileBag ignores $_FILES entries with only some of the file keys).",
+                "PKSA-q5zh-6njr-kn4q": "CVE-2026-149609 on symfony/serializer: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (CsvEncoder handles a flat and a nested header sharing a key).",
+                "PKSA-qgp8-6q73-5w6n": "CVE-2026-135802 on symfony/http-foundation: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (The base URL is empty when the request URI starts with \"//\" or \"/\\\").",
+                "PKSA-rkkf-636k-qjb3": "CVE-2026-24739 on symfony/process: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (Process quotes [ ] = ; * ? ' and $ on Windows).",
+                "PKSA-sjvz-tbbr-vwth": "CVE-2026-46628 on twig/twig: Fixed in se7enxweb/twig 2.16.5, which backports the upstream fix to the 2.x line it replaces twig/twig with (the spaceless filter pre-escapes its input).",
+                "PKSA-szz8-81wy-3x8z": "CVE-2026-133768 on twig/twig: Fixed in se7enxweb/twig 2.16.6, which backports the upstream fix of 3.31.0 and 3.31.1 to the 2.x line it replaces twig/twig with (the join filter wraps a non-iterable value instead of casting it to an array).",
+                "PKSA-t5qc-gtvd-vkhd": "CVE-2026-149620 on symfony/routing: Not applicable to se7enxweb/synergy 3.4: the 3.4 line has no localized routes and no {!var} syntax, so _locale is never inlined into a route.",
+                "PKSA-t9zy-5kqy-wd3v": "CVE-2026-149627 on symfony/security-core: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (Impersonating from a remember-me login does not grant IS_AUTHENTICATED_FULLY).",
+                "PKSA-tfq6-ydd8-dhbf": "CVE-2026-133764 on twig/twig: Fixed in se7enxweb/twig 2.16.6, which backports the upstream fix of 3.31.0 and 3.31.1 to the 2.x line it replaces twig/twig with (the sandbox checks __toString() on the input of custom tests).",
+                "PKSA-v5yj-8nmz-sk2q": "CVE-2026-45304 on symfony/yaml: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (the YAML parser bounds the number of collection aliases it resolves).",
+                "PKSA-v6ry-d7gg-9dnc": "CVE-2026-133770 on twig/twig: Fixed in se7enxweb/twig 2.16.6, which backports the upstream fix of 3.31.0 and 3.31.1 to the 2.x line it replaces twig/twig with (the sandbox refuses calls to the constructor of a Markup instance).",
+                "PKSA-v7w9-j2gy-85ty": "CVE-2026-149611 on symfony/serializer: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (XmlEncoder refuses document types before libxml loads the document).",
+                "PKSA-vq1j-sc3k-jzzk": "CVE-2026-109449 on symfony/expression-language: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (the expression parser rejects expressions nested deeper than 256 levels).",
+                "PKSA-w2tw-kmfg-rt9s": "CVE-2024-50343 on symfony/validator: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (the card scheme, date, e-mail, time and URL validators use the D modifier).",
+                "PKSA-w9tt-7782-78jx": "CVE-2026-102601 on league/flysystem: Fixed in se7enxweb/flysystem 1.1.11, which backports the upstream fix to the 1.x line it replaces league/flysystem with (Util::normalizePath() treats a path with malformed UTF-8 as corrupted, as 3.35.3 does).",
+                "PKSA-wws7-mr54-jsny": "CVE-2024-51736 on symfony/process: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (Process starts cmd.exe by its absolute path on Windows).",
+                "PKSA-xx6c-6d96-db2w": "CVE-2026-48807 on twig/twig: Fixed in se7enxweb/twig 2.16.5, which backports the upstream fix to the 2.x line it replaces twig/twig with (the sandbox checks the elements of Traversables, and the in and not in operands).",
+                "PKSA-xz3r-9gp4-4m1z": "CVE-2026-109413 on symfony/yaml: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (inline YAML sequences and mappings count against the nesting limit).",
+                "PKSA-yc7t-91v9-99xs": "CVE-2026-45065 on symfony/routing: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (the URL generator wraps requirements in a group before anchoring them).",
+                "PKSA-yd6k-t2gh-1m43": "CVE-2026-46636 on twig/twig: Fixed in se7enxweb/twig 2.16.5, which backports the upstream fix to the 2.x line it replaces twig/twig with (compiled templates check the allow-lists on every render, not once per cached instance).",
+                "PKSA-yhcn-xrg3-68b1": "CVE-2024-51754 on twig/twig: Fixed in se7enxweb/twig 2.16.5, which backports the upstream fix to the 2.x line it replaces twig/twig with (the sandbox checks __toString() on objects nested in arrays).",
+                "PKSA-z7t6-zt6p-wtng": "CVE-2026-45073 on symfony/cache: Not affected and hardened in se7enxweb/synergy 3.4.61: the 3.4 line has no clear($prefix) argument, the namespace comes from configuration and passes CacheItem::validateKey(); PdoTrait::doClear() now binds it as a parameter.",
+                "PKSA-zpmq-mjc2-6kzv": "CVE-2026-151726 on symfony/http-foundation: Fixed in se7enxweb/synergy 3.4.61, which backports the upstream fix to the 3.4 line it replaces symfony/* with (PdoSessionHandler keeps the TLS options of PostgreSQL URLs).",
+                "PKSA-zyt8-ksth-zvwf": "CVE-2026-133759 on symfony/doctrine-bridge: Not applicable to se7enxweb/synergy 3.4: DoctrineTokenProvider in the 3.4 line keeps no copy of previous tokens and has no token verifier, so outdated tokens cannot be accepted."
+            }
         }
     }
 }

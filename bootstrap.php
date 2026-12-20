@@ -9,7 +9,7 @@
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  */
 
-$kernelDir = __DIR__ . '/vendor/ezsystems/ezpublish-kernel';
+$kernelDir = __DIR__ . '/vendor/se7enxweb/ezpublish-kernel';
 
 // Get global config.php settings
 if (!file_exists($kernelDir . '/config.php')) {

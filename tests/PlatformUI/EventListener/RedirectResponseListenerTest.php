@@ -40,18 +40,18 @@ class RedirectResponseListenerTest extends TestCase
      */
     protected $event;
 
-    public function setUp()
+    public function setUp(): void
     {
         $this->listener = new RedirectResponseListener();
 
         $this->kernel = $this->getMockBuilder(HttpKernelInterface::class)
             ->disableOriginalConstructor()
-            ->setMethods([])
+            ->onlyMethods([])
             ->getMock();
 
         $this->response = $this->getMockBuilder(Response::class)
             ->disableOriginalConstructor()
-            ->setMethods(['isRedirect', 'setStatusCode'])
+            ->onlyMethods(['isRedirect', 'setStatusCode'])
             ->getMock();
 
         $this->platformUiRequest = new Request(
@@ -65,7 +65,7 @@ class RedirectResponseListenerTest extends TestCase
 
         $this->event = $this->getMockBuilder(FilterResponseEvent::class)
             ->disableOriginalConstructor()
-            ->setMethods(['getResponse', 'isMasterRequest', 'getRequest'])
+            ->onlyMethods(['getResponse', 'isMasterRequest', 'getRequest'])
             ->getMock();
     }
 

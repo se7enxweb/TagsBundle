@@ -18,7 +18,7 @@ class RelatedContentAdapterTest extends TestCase
     /**
      * Sets up the test.
      */
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $this->tagsService = $this->createMock(TagsService::class);

@@ -42,11 +42,11 @@ class HandlerContentTest extends LanguageAwareTestCase
      * time, which is not required to spent, since we are only reading from the
      * database anyways.
      */
-    public function setUp()
+    public function setUp(): void
     {
         if (!self::$setUp) {
             parent::setUp();
-            $this->insertDatabaseFixture(__DIR__ . '/../../../../../vendor/ezsystems/ezpublish-kernel/eZ/Publish/Core/Search/Legacy/Tests/_fixtures/full_dump.php');
+            $this->insertDatabaseFixture(__DIR__ . '/../../../../../vendor/se7enxweb/ezpublish-kernel/eZ/Publish/Core/Search/Legacy/Tests/_fixtures/full_dump.php');
             self::$setUp = $this->handler;
 
             $handler = $this->getDatabaseHandler();
@@ -298,7 +298,7 @@ class HandlerContentTest extends LanguageAwareTestCase
     protected function getContentMapperMock()
     {
         $mapperMock = $this->getMockBuilder(Mapper::class)
-            ->setMethods(['extractContentFromRows'])
+            ->onlyMethods(['extractContentFromRows'])
             ->setConstructorArgs(
                 [
                     $this->fieldRegistry,

@@ -38,18 +38,18 @@ class SetAdminPageLayoutRequestListenerTest extends TestCase
      */
     protected $pageLayoutTemplate;
 
-    public function setUp()
+    public function setUp(): void
     {
         $this->globalVariable = $this->getMockBuilder(AdminGlobalVariable::class)
             ->disableOriginalConstructor()
-            ->setMethods(['setPageLayoutTemplate'])
+            ->onlyMethods(['setPageLayoutTemplate'])
             ->getMock();
 
         $this->pageLayoutTemplate = '@Acme/pagelayout.html.twig';
 
         $this->event = $this->getMockBuilder(GetResponseEvent::class)
             ->disableOriginalConstructor()
-            ->setMethods(['isMasterRequest', 'getRequest'])
+            ->onlyMethods(['isMasterRequest', 'getRequest'])
             ->getMock();
 
         $this->request = new Request(

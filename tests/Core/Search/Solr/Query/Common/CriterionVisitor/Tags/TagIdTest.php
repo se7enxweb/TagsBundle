@@ -28,7 +28,7 @@ class TagIdTest extends TestCase
      */
     protected $visitor;
 
-    public function setUp()
+    public function setUp(): void
     {
         $this->fieldNameResolver = $this->createMock(FieldNameResolver::class);
 
@@ -160,10 +160,11 @@ class TagIdTest extends TestCase
     /**
      * @covers \Netgen\TagsBundle\Core\Search\Solr\Query\Common\CriterionVisitor\Tags::getSearchFields
      * @covers \Netgen\TagsBundle\Core\Search\Solr\Query\Common\CriterionVisitor\Tags\TagId::visit
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\InvalidArgumentException
      */
     public function testVisitThrowsInvalidArgumentException()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\InvalidArgumentException::class);
+
         $criterion = new Criterion\TagId([42, 43], 'tags_field');
 
         $this->fieldNameResolver

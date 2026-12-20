@@ -207,22 +207,22 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\NotFoundException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::loadTag
      */
     public function testLoadTagThrowsNotFoundException()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\NotFoundException::class);
+
         $this->tagsService->loadTag(PHP_INT_MAX);
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::loadTag
      */
     public function testLoadTagThrowsUnauthorizedException()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\UnauthorizedException::class);
+
         $this->repository->setCurrentUser($this->getStubbedUser(10));
         $this->tagsService->loadTag(40);
     }
@@ -257,22 +257,22 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\NotFoundException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::loadTagByRemoteId
      */
     public function testLoadTagByRemoteIdThrowsNotFoundException()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\NotFoundException::class);
+
         $this->tagsService->loadTagByRemoteId('Non-existing remote ID');
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::loadTagByRemoteId
      */
     public function testLoadTagByRemoteIdThrowsUnauthorizedException()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\UnauthorizedException::class);
+
         $this->repository->setCurrentUser($this->getStubbedUser(10));
         $this->tagsService->loadTagByRemoteId('182be0c5cdcd5072bb1864cdee4d3d6e');
     }
@@ -305,22 +305,22 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\NotFoundException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::loadTagByUrl
      */
     public function testLoadTagByUrlThrowsNotFoundException()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\NotFoundException::class);
+
         $this->tagsService->loadTagByUrl('does/not/exist', ['eng-GB']);
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::loadTagByUrl
      */
     public function testLoadTagByUrlThrowsUnauthorizedException()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\UnauthorizedException::class);
+
         $this->repository->setCurrentUser($this->getStubbedUser(10));
         $this->tagsService->loadTagByUrl('ez publish/extensions/eztags', ['eng-GB']);
     }
@@ -334,7 +334,7 @@ abstract class BaseTagsServiceTest extends BaseTest
         $tag = $this->tagsService->loadTag(16);
         $children = $this->tagsService->loadTagChildren($tag);
 
-        self::assertInternalType('array', $children);
+        self::assertIsArray($children);
         self::assertCount(6, $children);
 
         foreach ($children as $child) {
@@ -351,7 +351,7 @@ abstract class BaseTagsServiceTest extends BaseTest
     {
         $children = $this->tagsService->loadTagChildren();
 
-        self::assertInternalType('array', $children);
+        self::assertIsArray($children);
         self::assertCount(9, $children);
 
         foreach ($children as $child) {
@@ -361,12 +361,12 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::loadTagChildren
      */
     public function testLoadTagChildrenThrowsUnauthorizedException()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\UnauthorizedException::class);
+
         $this->repository->setCurrentUser($this->getStubbedUser(10));
         $this->tagsService->loadTagChildren(
             new Tag(
@@ -400,12 +400,12 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::getTagChildrenCount
      */
     public function testGetTagChildrenCountThrowsUnauthorizedException()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\UnauthorizedException::class);
+
         $this->repository->setCurrentUser($this->getStubbedUser(10));
         $this->tagsService->getTagChildrenCount(
             new Tag(
@@ -422,7 +422,7 @@ abstract class BaseTagsServiceTest extends BaseTest
     {
         $tags = $this->tagsService->loadTagsByKeyword('eztags', 'eng-GB');
 
-        self::assertInternalType('array', $tags);
+        self::assertIsArray($tags);
         self::assertCount(2, $tags);
 
         foreach ($tags as $tag) {
@@ -432,12 +432,12 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::loadTagsByKeyword
      */
     public function testLoadTagsByKeywordThrowsUnauthorizedException()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\UnauthorizedException::class);
+
         $this->repository->setCurrentUser($this->getStubbedUser(10));
         $this->tagsService->loadTagsByKeyword('eztags', 'eng-GB');
     }
@@ -454,12 +454,12 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::getTagsByKeywordCount
      */
     public function testGetTagsByKeywordCountThrowsUnauthorizedException()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\UnauthorizedException::class);
+
         $this->repository->setCurrentUser($this->getStubbedUser(10));
         $this->tagsService->getTagsByKeywordCount('eztags', 'eng-GB');
     }
@@ -473,7 +473,7 @@ abstract class BaseTagsServiceTest extends BaseTest
         $tag = $this->tagsService->loadTag(16);
         $synonyms = $this->tagsService->loadTagSynonyms($tag);
 
-        self::assertInternalType('array', $synonyms);
+        self::assertIsArray($synonyms);
         self::assertCount(2, $synonyms);
 
         foreach ($synonyms as $synonym) {
@@ -483,25 +483,25 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\InvalidArgumentException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::loadTagSynonyms
      * @depends testLoadTag
      */
     public function testLoadTagSynonymsThrowsInvalidArgumentException()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\InvalidArgumentException::class);
+
         $this->tagsService->loadTagSynonyms(
             $this->tagsService->loadTag(95)
         );
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::loadTagSynonyms
      */
     public function testLoadTagSynonymsThrowsUnauthorizedException()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\UnauthorizedException::class);
+
         $this->repository->setCurrentUser($this->getStubbedUser(10));
         $this->tagsService->loadTagSynonyms(
             new Tag(
@@ -524,25 +524,25 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\InvalidArgumentException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::getTagSynonymCount
      * @depends testLoadTag
      */
     public function testGetTagSynonymCountThrowsInvalidArgumentException()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\InvalidArgumentException::class);
+
         $this->tagsService->getTagSynonymCount(
             $this->tagsService->loadTag(95)
         );
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::getTagSynonymCount
      */
     public function testGetTagSynonymCountThrowsUnauthorizedException()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\UnauthorizedException::class);
+
         $this->repository->setCurrentUser($this->getStubbedUser(10));
         $this->tagsService->getTagSynonymCount(
             new Tag(
@@ -560,7 +560,7 @@ abstract class BaseTagsServiceTest extends BaseTest
         $tag = $this->tagsService->loadTag(16);
         $content = $this->tagsService->getRelatedContent($tag);
 
-        self::assertInternalType('array', $content);
+        self::assertIsArray($content);
         self::assertCount(3, $content);
 
         foreach ($content as $contentItem) {
@@ -577,30 +577,30 @@ abstract class BaseTagsServiceTest extends BaseTest
         $tag = $this->tagsService->loadTag(42);
         $content = $this->tagsService->getRelatedContent($tag);
 
-        self::assertInternalType('array', $content);
+        self::assertIsArray($content);
         self::assertCount(0, $content);
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\NotFoundException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::getRelatedContent
      * @depends testLoadTag
      */
     public function testGetRelatedContentThrowsNotFoundException()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\NotFoundException::class);
+
         $this->tagsService->getRelatedContent(
             $this->tagsService->loadTag(PHP_INT_MAX)
         );
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::getRelatedContent
      */
     public function testGetRelatedContentThrowsUnauthorizedException()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\UnauthorizedException::class);
+
         $this->repository->setCurrentUser($this->getStubbedUser(10));
         $this->tagsService->getRelatedContent(
             new Tag(
@@ -636,25 +636,25 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\NotFoundException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::getRelatedContentCount
      * @depends testLoadTag
      */
     public function testGetRelatedContentCountThrowsNotFoundException()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\NotFoundException::class);
+
         $this->tagsService->getRelatedContentCount(
             $this->tagsService->loadTag(PHP_INT_MAX)
         );
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::getRelatedContentCount
      */
     public function testGetRelatedContentCountThrowsUnauthorizedException()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\UnauthorizedException::class);
+
         $this->repository->setCurrentUser($this->getStubbedUser(10));
         $this->tagsService->getRelatedContentCount(
             new Tag(
@@ -734,38 +734,38 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\Core\Base\Exceptions\InvalidArgumentValue
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::createTag
      * @depends testNewTagCreateStruct
      */
     public function testCreateTagThrowsInvalidArgumentValueInvalidLanguageCode()
     {
+        $this->expectException(\eZ\Publish\Core\Base\Exceptions\InvalidArgumentValue::class);
+
         $createStruct = $this->tagsService->newTagCreateStruct(40, '');
         $this->tagsService->createTag($createStruct);
     }
 
     /**
-     * @expectedException \eZ\Publish\Core\Base\Exceptions\InvalidArgumentValue
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::createTag
      * @depends testNewTagCreateStruct
      */
     public function testCreateTagThrowsInvalidArgumentValueInvalidRemoteId()
     {
+        $this->expectException(\eZ\Publish\Core\Base\Exceptions\InvalidArgumentValue::class);
+
         $createStruct = $this->tagsService->newTagCreateStruct(40, 'eng-GB');
         $createStruct->remoteId = 42;
         $this->tagsService->createTag($createStruct);
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\InvalidArgumentException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::createTag
      * @depends testNewTagCreateStruct
      */
     public function testCreateTagThrowsInvalidArgumentException()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\InvalidArgumentException::class);
+
         $createStruct = $this->tagsService->newTagCreateStruct(40, 'eng-GB');
         $createStruct->remoteId = '182be0c5cdcd5072bb1864cdee4d3d6e';
 
@@ -773,13 +773,13 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::createTag
      * @depends testNewTagCreateStruct
      */
     public function testCreateTagThrowsUnauthorizedException()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\UnauthorizedException::class);
+
         $this->repository->setCurrentUser($this->getStubbedUser(10));
 
         $createStruct = $this->tagsService->newTagCreateStruct(40, 'eng-GB');
@@ -832,13 +832,13 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\NotFoundException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::updateTag
      * @depends testNewTagUpdateStruct
      */
     public function testUpdateTagThrowsNotFoundException()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\NotFoundException::class);
+
         $updateStruct = $this->tagsService->newTagUpdateStruct();
         $updateStruct->setKeyword('New keyword');
         $updateStruct->remoteId = 'New remote ID';
@@ -854,14 +854,14 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\Core\Base\Exceptions\InvalidArgumentValue
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::updateTag
      * @depends testLoadTag
      * @depends testNewTagUpdateStruct
      */
     public function testUpdateTagThrowsInvalidArgumentValueInvalidKeyword()
     {
+        $this->expectException(\eZ\Publish\Core\Base\Exceptions\InvalidArgumentValue::class);
+
         $tag = $this->tagsService->loadTag(40);
 
         $updateStruct = $this->tagsService->newTagUpdateStruct();
@@ -875,14 +875,14 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\Core\Base\Exceptions\InvalidArgumentValue
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::updateTag
      * @depends testLoadTag
      * @depends testNewTagUpdateStruct
      */
     public function testUpdateTagThrowsInvalidArgumentValueInvalidRemoteId()
     {
+        $this->expectException(\eZ\Publish\Core\Base\Exceptions\InvalidArgumentValue::class);
+
         $tag = $this->tagsService->loadTag(40);
 
         $updateStruct = $this->tagsService->newTagUpdateStruct();
@@ -896,14 +896,14 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\InvalidArgumentException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::updateTag
      * @depends testLoadTag
      * @depends testNewTagUpdateStruct
      */
     public function testUpdateTagThrowsInvalidArgumentException()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\InvalidArgumentException::class);
+
         $tag = $this->tagsService->loadTag(40);
 
         $updateStruct = $this->tagsService->newTagUpdateStruct();
@@ -917,13 +917,13 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::updateTag
      * @depends testNewTagUpdateStruct
      */
     public function testUpdateTagThrowsUnauthorizedException()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\UnauthorizedException::class);
+
         $this->repository->setCurrentUser($this->getStubbedUser(10));
 
         $updateStruct = $this->tagsService->newTagUpdateStruct();
@@ -941,13 +941,13 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::updateTag
      * @depends testNewTagUpdateStruct
      */
     public function testUpdateTagThrowsUnauthorizedExceptionForSynonym()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\UnauthorizedException::class);
+
         $this->repository->setCurrentUser($this->getStubbedUser(10));
 
         $updateStruct = $this->tagsService->newTagUpdateStruct();
@@ -1000,12 +1000,12 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\NotFoundException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::addSynonym
      */
     public function testAddSynonymThrowsNotFoundException()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\NotFoundException::class);
+
         $createStruct = $this->tagsService->newSynonymCreateStruct(PHP_INT_MAX, 'eng-GB');
         $createStruct->setKeyword('Test tag');
 
@@ -1013,13 +1013,13 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\Core\Base\Exceptions\InvalidArgumentValue
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::addSynonym
      * @depends testLoadTag
      */
     public function testAddSynonymThrowsInvalidArgumentValueInvalidKeyword()
     {
+        $this->expectException(\eZ\Publish\Core\Base\Exceptions\InvalidArgumentValue::class);
+
         $createStruct = $this->tagsService->newSynonymCreateStruct(95, 'eng-GB');
         $createStruct->setKeyword('');
 
@@ -1027,13 +1027,13 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\InvalidArgumentException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::addSynonym
      * @depends testLoadTag
      */
     public function testAddSynonymThrowsInvalidArgumentException()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\InvalidArgumentException::class);
+
         $createStruct = $this->tagsService->newSynonymCreateStruct(95, 'eng-GB');
         $createStruct->setKeyword('New synonym');
 
@@ -1041,12 +1041,12 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::addSynonym
      */
     public function testAddSynonymThrowsUnauthorizedException()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\UnauthorizedException::class);
+
         $createStruct = $this->tagsService->newSynonymCreateStruct(40, 'eng-GB');
         $createStruct->setKeyword('New synonym');
 
@@ -1162,13 +1162,13 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\InvalidArgumentException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::convertToSynonym
      * @depends testLoadTag
      */
     public function testConvertToSynonymThrowsInvalidArgumentExceptionMainTagBelowTag()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\InvalidArgumentException::class);
+
         $this->tagsService->convertToSynonym(
             $this->tagsService->loadTag(7),
             $this->tagsService->loadTag(40)
@@ -1176,12 +1176,12 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::convertToSynonym
      */
     public function testConvertToSynonymThrowsUnauthorizedException()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\UnauthorizedException::class);
+
         $this->repository->setCurrentUser($this->getStubbedUser(10));
         $this->tagsService->convertToSynonym(
             new Tag(
@@ -1294,13 +1294,13 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\InvalidArgumentException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::mergeTags
      * @depends testLoadTag
      */
     public function testMergeTagsThrowsInvalidArgumentExceptionTargetTagBelowTag()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\InvalidArgumentException::class);
+
         $this->tagsService->mergeTags(
             $this->tagsService->loadTag(7),
             $this->tagsService->loadTag(40)
@@ -1308,12 +1308,12 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::mergeTags
      */
     public function testMergeTagsThrowsUnauthorizedException()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\UnauthorizedException::class);
+
         $this->repository->setCurrentUser($this->getStubbedUser(10));
         $this->tagsService->mergeTags(
             new Tag(
@@ -1407,13 +1407,13 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\InvalidArgumentException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::copySubtree
      * @depends testLoadTag
      */
     public function testCopySubtreeThrowsInvalidArgumentExceptionTargetTagBelowTag()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\InvalidArgumentException::class);
+
         $this->tagsService->copySubtree(
             $this->tagsService->loadTag(7),
             $this->tagsService->loadTag(40)
@@ -1421,13 +1421,13 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\InvalidArgumentException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::copySubtree
      * @depends testLoadTag
      */
     public function testCopySubtreeThrowsInvalidArgumentExceptionTargetTagAlreadyParent()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\InvalidArgumentException::class);
+
         $this->tagsService->copySubtree(
             $this->tagsService->loadTag(7),
             $this->tagsService->loadTag(8)
@@ -1435,12 +1435,12 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::copySubtree
      */
     public function testCopySubtreeThrowsUnauthorizedException()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\UnauthorizedException::class);
+
         $this->repository->setCurrentUser($this->getStubbedUser(10));
         $this->tagsService->copySubtree(
             new Tag(
@@ -1563,13 +1563,13 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\InvalidArgumentException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::moveSubtree
      * @depends testLoadTag
      */
     public function testMoveSubtreeThrowsInvalidArgumentExceptionTargetTagBelowTag()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\InvalidArgumentException::class);
+
         $this->tagsService->moveSubtree(
             $this->tagsService->loadTag(7),
             $this->tagsService->loadTag(40)
@@ -1577,13 +1577,13 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\InvalidArgumentException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::moveSubtree
      * @depends testLoadTag
      */
     public function testMoveSubtreeThrowsInvalidArgumentExceptionTargetTagAlreadyParent()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\InvalidArgumentException::class);
+
         $this->tagsService->moveSubtree(
             $this->tagsService->loadTag(7),
             $this->tagsService->loadTag(8)
@@ -1591,12 +1591,12 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::moveSubtree
      */
     public function testMoveSubtreeThrowsUnauthorizedException()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\UnauthorizedException::class);
+
         $this->repository->setCurrentUser($this->getStubbedUser(10));
         $this->tagsService->moveSubtree(
             new Tag(
@@ -1653,12 +1653,12 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\NotFoundException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::deleteTag
      */
     public function testDeleteTagThrowsNotFoundException()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\NotFoundException::class);
+
         $this->tagsService->deleteTag(
             new Tag(
                 [
@@ -1669,12 +1669,12 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::deleteTag
      */
     public function testDeleteTagThrowsUnauthorizedException()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\UnauthorizedException::class);
+
         $this->repository->setCurrentUser($this->getStubbedUser(10));
         $this->tagsService->deleteTag(
             new Tag(
@@ -1686,12 +1686,12 @@ abstract class BaseTagsServiceTest extends BaseTest
     }
 
     /**
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\UnauthorizedException
-     *
      * @covers \Netgen\TagsBundle\Core\Repository\TagsService::deleteTag
      */
     public function testDeleteTagThrowsUnauthorizedExceptionForSynonym()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\UnauthorizedException::class);
+
         $this->repository->setCurrentUser($this->getStubbedUser(10));
         $this->tagsService->deleteTag(
             new Tag(

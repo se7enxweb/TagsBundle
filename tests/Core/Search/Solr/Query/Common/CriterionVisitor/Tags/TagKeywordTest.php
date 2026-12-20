@@ -29,7 +29,7 @@ class TagKeywordTest extends TestCase
      */
     protected $visitor;
 
-    public function setUp()
+    public function setUp(): void
     {
         $this->fieldNameResolver = $this->createMock(FieldNameResolver::class);
 
@@ -161,10 +161,11 @@ class TagKeywordTest extends TestCase
     /**
      * @covers \Netgen\TagsBundle\Core\Search\Solr\Query\Common\CriterionVisitor\Tags::getSearchFields
      * @covers \Netgen\TagsBundle\Core\Search\Solr\Query\Common\CriterionVisitor\Tags\TagKeyword::visit
-     * @expectedException \eZ\Publish\API\Repository\Exceptions\InvalidArgumentException
      */
     public function testVisitThrowsInvalidArgumentException()
     {
+        $this->expectException(\eZ\Publish\API\Repository\Exceptions\InvalidArgumentException::class);
+
         $criterion = new Criterion\TagKeyword(Operator::IN, ['tag1', 'tag2'], 'tags_field');
 
         $this->fieldNameResolver

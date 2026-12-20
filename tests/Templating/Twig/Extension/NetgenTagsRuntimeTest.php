@@ -50,26 +50,26 @@ class NetgenTagsRuntimeTest extends TestCase
      */
     protected $contentType;
 
-    public function setUp()
+    public function setUp(): void
     {
         $this->tagsService = $this->getMockBuilder(TagsService::class)
             ->disableOriginalConstructor()
-            ->setMethods(['loadTag'])
+            ->onlyMethods(['loadTag'])
             ->getMock();
 
         $this->translationHelper = $this->getMockBuilder(TranslationHelper::class)
             ->disableOriginalConstructor()
-            ->setMethods(['getTranslatedByMethod'])
+            ->onlyMethods(['getTranslatedByMethod'])
             ->getMock();
 
         $this->languageService = $this->getMockBuilder(LanguageService::class)
             ->disableOriginalConstructor()
-            ->setMethods(['loadLanguage'])
+            ->onlyMethods(['loadLanguage'])
             ->getMock();
 
         $this->contentTypeService = $this->getMockBuilder(ContentTypeService::class)
             ->disableOriginalConstructor()
-            ->setMethods(['loadContentType'])
+            ->onlyMethods(['loadContentType'])
             ->getMock();
 
         $this->runtime = new NetgenTagsRuntime(
