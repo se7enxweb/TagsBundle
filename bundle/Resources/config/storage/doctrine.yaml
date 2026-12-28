@@ -27,6 +27,7 @@ services:
         class: Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\ExceptionConversion
         arguments:
             - "@netgen_tags.api.storage_engine.legacy.handler.tags.gateway.inner"
+            - '@?Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard'
 
     netgen_tags.api.storage_engine.legacy.handler.tags:
         class: Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Handler
