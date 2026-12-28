@@ -786,7 +786,7 @@ abstract class BaseTagsServiceTest extends BaseTestCase
                 'remoteId' => 'New remote ID',
                 'mainLanguageCode' => 'eng-US',
                 'alwaysAvailable' => true,
-                'languageCodes' => ['eng-US', 'eng-GB'],
+                'languageCodes' => ['eng-GB', 'eng-US'],
                 'prioritizedLanguageCode' => null,
             ],
             $updatedTag,
