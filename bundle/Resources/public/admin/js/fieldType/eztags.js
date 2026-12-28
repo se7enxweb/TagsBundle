@@ -23,11 +23,11 @@
                 // Watch hidden field for changes and re-validate it
                 MutationObserver = window.MutationObserver || window.WebKitMutationObserver;
                 var trackChange = function (element) {
-                    var oldVal = '';
+                    var oldVal = element.value;
                     var observer = new MutationObserver(function (record, x) {
                         var newVal = record[0].target.value;
                         if (oldVal != newVal) {
-                            eventConfig.validateField({target: record[0].target});
+                            eventConfig.validateField({target: record[0].target, currentTarget: record[0].target});
                             oldVal = newVal;
                         }
                     });
