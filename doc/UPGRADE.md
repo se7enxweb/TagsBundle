@@ -1,6 +1,16 @@
 Netgen Tags Bundle upgrade instructions
 =======================================
 
+Language columns of the tag tables
+----------------------------------
+
+A database whose tag tables were made by eztags or by the SQL files of this bundle has 32 bit language columns, which end
+at the 30th language. Run the file of your database to use tags in all 62 languages. It keeps every value and can run
+twice. A database made by the installer (`bundle/Resources/schema`) has 64 bit columns already.
+
+* MySQL: `bundle/Resources/sql/upgrade/mysql/6.0/dbupdate-language-columns.sql`
+* PostgreSQL: `bundle/Resources/sql/upgrade/postgresql/6.0/dbupdate-language-columns.sql`
+
 Upgrade from 5.0 to 6.0
 -----------------------
 
