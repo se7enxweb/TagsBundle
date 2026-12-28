@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace Netgen\TagsBundle\Tests\Core\Schema;
 
+use function file_get_contents;
+
 use PHPUnit\Framework\TestCase;
 
-use function file_get_contents;
 use function preg_match;
 use function preg_match_all;
 
