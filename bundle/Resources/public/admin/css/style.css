@@ -114,6 +114,17 @@ body.tags-resizing {
             flex: 1;
     -webkit-align-items: stretch;
             align-items: stretch; }
+  .ng-tags-app .ng-adminui-tags-container {
+    height: 100%;
+    width: 100%;
+    max-width: 1600px;
+    margin: 0 0;
+    display: -ms-flexbox;
+    display: flex;
+    -ms-flex: 1;
+        flex: 1;
+    -ms-flex-align: stretch;
+        align-items: stretch; }
   .ng-tags-app .tags-sidebar {
     width: 240px;
     background: #e6e5e5; }
@@ -140,6 +151,11 @@ body.tags-resizing {
       width: 240px;
       background: #333333 url(../images/tags-logo-full.svg) no-repeat center center;
       background-size: auto 60%; }
+    .ng-tags-app .ng-tags-header .ng-adminui-tags-logo {
+      height: 70px;
+      width: 240px;
+      background: #333333 url(../images/tags-logo-full.svg) no-repeat center center;
+      background-size: auto 70%; }
 
 .layout-column.main-column {
   background: #f5f5f5; }
