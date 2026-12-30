@@ -36,6 +36,7 @@ final class ExtraLanguagesGuardTest extends TestCase
         ];
         foreach ($calls as $method => $arguments) {
             $inner->expects(self::never())->method($method);
+
             try {
                 $gateway->{$method}(...$arguments);
                 self::fail($method . '() saves');
