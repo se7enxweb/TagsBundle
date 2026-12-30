@@ -42,6 +42,20 @@
         "phpstan/phpstan-symfony": "^1.0",
         "phpstan/phpstan-phpunit": "^1.0"
     },
+    "config": {
+        "policy": {
+            "advisories": {
+                "ignore-id": {
+                    "PKSA-w9tt-7782-78jx": "Paths with malformed UTF-8 are rejected in se7enxweb/flysystem 1.1.11, which brings the correction of league/flysystem 3.35.3 to the 1.x line it replaces (CVE-2026-102601)."
+                }
+            }
+        },
+        "audit": {
+            "ignore": {
+                "PKSA-w9tt-7782-78jx": "Paths with malformed UTF-8 are rejected in se7enxweb/flysystem 1.1.11, which brings the correction of league/flysystem 3.35.3 to the 1.x line it replaces (CVE-2026-102601)."
+            }
+        }
+    },
     "minimum-stability": "dev",
     "prefer-stable": true,
     "scripts": {

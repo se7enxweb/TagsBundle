@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: ['7.4', '8.1']
+        php: ['8.3']
         phpunit: ['phpunit.xml', 'phpunit-integration-legacy.xml']
 
     steps:
@@ -37,8 +37,14 @@ jobs:
           "se7enxweb/ezplatform-rest:^1.3.27"
           "se7enxweb/ezplatform-content-forms:^1.3.19"
           "se7enxweb/ezplatform-solr-search-engine:^3.3.19"
-          "se7enxweb/twig:${{ matrix.php == '7.4' && '3.11.8' || '3.19.5' }}"
+          "twig/twig:^3.32.1"
+          "lcobucci/jwt:^5.6.2"
 
       - run: composer update --prefer-dist
+
+      # The tests read files of these packages under their original names
+      - run: >-
+          mkdir -p vendor/ezsystems &&
+          ln -s ../se7enxweb/ezplatform-kernel ../se7enxweb/ezplatform-solr-search-engine vendor/ezsystems/
 
       - run: vendor/bin/phpunit -c ${{ matrix.phpunit }} --colors=always
