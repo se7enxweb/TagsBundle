@@ -1,0 +1,8 @@
+services:
+    Netgen\TagsBundle\Migration\CreateTagsTablesMigration:
+        arguments:
+            - '@ibexa.persistence.connection'
+            - '@logger'
+            - '@Ibexa\Contracts\DoctrineSchema\Builder\SchemaBuilderInterface'
+        tags:
+            - { name: !php/const Ibexa\Contracts\DoctrineMigrations\Migrations\IbexaMigrationTag::TAG }

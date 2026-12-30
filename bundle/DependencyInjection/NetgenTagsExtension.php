@@ -53,6 +53,10 @@ final class NetgenTagsExtension extends Extension implements PrependExtensionInt
         $loader->load('validators.yaml');
         $loader->load('value_resolvers.yaml');
         $loader->load('installer.yaml');
+        if (array_key_exists('IbexaDoctrineMigrationsBundle', $activatedBundles)) {
+            $loader->load('migrations.yaml');
+        }
+
         $loader->load('search/related_content.yaml');
         $loader->load('ibexa/admin/default_settings.yaml');
         $loader->load('ibexa/admin/services.yaml');
