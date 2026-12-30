@@ -9,3 +9,9 @@ parameters:
         - '#Access to an undefined property Netgen\\TagsBundle\\API\\Repository\\Values\\Tags\\Tag::\$notDefined.#'
         - '#Missing call to parent::setUp\(\) method.#'
         - "#Call to static method PHPUnit\\\\Framework\\\\Assert::assertSame\\(\\) with 'some_value' and 'some_value' will always evaluate to true.#"
+
+        # The check for more than 62 languages is optional: a core without it is supported too
+        -
+            message: '#Trying to mock an undefined method refuseSaving\(\)#'
+            path: tests/Core/Persistence/Legacy/Tags/Gateway/ExtraLanguagesGuardTest.php
+            reportUnmatched: false

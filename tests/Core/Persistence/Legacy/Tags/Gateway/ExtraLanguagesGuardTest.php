@@ -27,19 +27,19 @@ final class ExtraLanguagesGuardTest extends TestCase
         $gateway = new ExceptionConversion($inner, $guard);
 
         $calls = [
-            'moveSynonym' => [1, ['id' => 2]],
-            'create' => [new CreateStruct(), ['id' => 2]],
-            'update' => [new UpdateStruct(), 1],
-            'createSynonym' => [new SynonymCreateStruct(), ['id' => 2]],
-            'convertToSynonym' => [1, ['id' => 2]],
-            'transferTagAttributeLinks' => [1, 2],
-            'moveSubtree' => [['id' => 1], ['id' => 2]],
-            'deleteTag' => [1],
+            'moveSynonym' => static fn () => $gateway->moveSynonym(1, ['id' => 2]),
+            'create' => static fn () => $gateway->create(new CreateStruct(), ['id' => 2]),
+            'update' => static fn () => $gateway->update(new UpdateStruct(), 1),
+            'createSynonym' => static fn () => $gateway->createSynonym(new SynonymCreateStruct(), ['id' => 2]),
+            'convertToSynonym' => static fn () => $gateway->convertToSynonym(1, ['id' => 2]),
+            'transferTagAttributeLinks' => static fn () => $gateway->transferTagAttributeLinks(1, 2),
+            'moveSubtree' => static fn () => $gateway->moveSubtree(['id' => 1], ['id' => 2]),
+            'deleteTag' => static fn () => $gateway->deleteTag(1),
         ];
-        foreach ($calls as $method => $arguments) {
+        foreach ($calls as $method => $call) {
             $inner->expects(self::never())->method($method);
             try {
-                $gateway->{$method}(...$arguments);
+                $call();
                 self::fail($method . '() saves');
             } catch (RuntimeException $e) {
                 self::assertSame('refused', $e->getMessage(), $method);
