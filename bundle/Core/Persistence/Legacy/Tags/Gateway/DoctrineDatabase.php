@@ -359,7 +359,7 @@ class DoctrineDatabase extends Gateway
      */
     public function getTagsByKeywordCount($keyword, $translation, $useAlwaysAvailable = true, $exactMatch = true)
     {
-        $query = $this->createTagCountQuery([$translation, $useAlwaysAvailable]);
+        $query = $this->createTagCountQuery([$translation], $useAlwaysAvailable);
 
         $query->where(
             $exactMatch ?
