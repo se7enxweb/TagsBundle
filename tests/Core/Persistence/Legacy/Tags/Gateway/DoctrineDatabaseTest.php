@@ -456,6 +456,29 @@ final class DoctrineDatabaseTest extends TestCase
     }
 
     /**
+     * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getTagsByKeyword
+     * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getTagsByKeywordCount
+     */
+    public function testKeywordInAnotherLanguageIsCountedAsItIsListed(): void
+    {
+        $this->tagsGateway->create(
+            new CreateStruct(
+                [
+                    'mainLanguageCode' => 'eng-GB',
+                    'keywords' => ['eng-GB' => 'always there'],
+                    'remoteId' => 'always-there',
+                    'alwaysAvailable' => true,
+                ],
+            ),
+        );
+
+        self::assertCount(1, $this->tagsGateway->getTagsByKeyword('always there', 'ger-DE'));
+        self::assertSame(1, $this->tagsGateway->getTagsByKeywordCount('always there', 'ger-DE'));
+        self::assertCount(0, $this->tagsGateway->getTagsByKeyword('always there', 'ger-DE', false));
+        self::assertSame(0, $this->tagsGateway->getTagsByKeywordCount('always there', 'ger-DE', false));
+    }
+
+    /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::createTagFindQuery
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getSynonyms
      */
