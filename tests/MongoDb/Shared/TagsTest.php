@@ -109,7 +109,7 @@ final class TagsTest extends TestCase
 
         self::assertSame([$childId], self::getIds($this->tagsService->loadTagChildren($parent)));
         $synonyms = $this->tagsService->loadTagSynonyms($parent);
-        self::assertSame(['Athletics'], array_map(static fn (Tag $tag): ?string => $tag->keyword, iterator_to_array($synonyms, false)));
+        self::assertSame(['Athletics'], array_map(static fn (Tag $tag): string => $tag->keyword, iterator_to_array($synonyms, false)));
         self::assertContains($parentId, self::getIds($this->tagsService->loadTagsByKeyword('Leibesübung', 'ger-DE')));
     }
 
@@ -171,7 +171,7 @@ final class TagsTest extends TestCase
         $contentId = $this->publishInExponential([[$second, 'Second', 0], [$first, $keyword, 0], [0, 'Third of ' . $first, 0]]);
 
         $value = $this->loadTags($contentId);
-        self::assertSame(['Second', $keyword, 'Third of ' . $first], array_map(static fn (Tag $tag): ?string => $tag->keyword, $value->tags));
+        self::assertSame(['Second', $keyword, 'Third of ' . $first], array_map(static fn (Tag $tag): string => $tag->keyword, $value->tags));
         self::assertSame([$second, $first], [$value->tags[0]->id, $value->tags[1]->id]);
         foreach ($value->tags as $tag) {
             self::assertSame(1, $this->tagsService->getRelatedContentCount($tag));
@@ -341,7 +341,7 @@ final class TagsTest extends TestCase
     }
 
     /**
-     * @param TagList|array<\Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo> $items
+     * @param TagList|array<\Ibexa\Contracts\Core\Repository\Values\Content\Content|\Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo> $items
      *
      * @return list<int>
      */
@@ -383,6 +383,8 @@ final class TagsTest extends TestCase
 
     /**
      * A process of its own for each call: nothing Exponential keeps in memory hides what is in the database.
+     *
+     * @phpstan-impure
      *
      * @param array<mixed> $arguments
      */
