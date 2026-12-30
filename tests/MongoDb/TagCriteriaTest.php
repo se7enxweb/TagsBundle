@@ -35,7 +35,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\ExpectationFailedException;
 use ReflectionClass;
 
-use function array_column;
 use function array_map;
 use function dirname;
 use function implode;
@@ -77,7 +76,7 @@ final class TagCriteriaTest extends BaseTagsComparisonTestCase
             $this->assertSameResults(
                 static fn (Criterion $criterion): array => $sql->find($criterion, 0, 100, [new SortClause\ContentId()]),
                 static fn (Criterion $criterion): array => $mongoDb->find($criterion, 0, 100, [new SortClause\ContentId()]),
-                'ezcontentobject_id',
+                'id',
             );
         }
     }
@@ -150,7 +149,7 @@ final class TagCriteriaTest extends BaseTagsComparisonTestCase
     {
         $select = static fn (array $result): array => [
             'count' => [(int) $result['count']],
-            'ids' => array_map('intval', array_column($result['rows'], $key)),
+            'ids' => array_map(static fn (array $row): int => (int) $row[$key], $result['rows']),
         ];
 
         $differences = [];
