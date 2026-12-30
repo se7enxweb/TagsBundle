@@ -9,6 +9,9 @@ use Ibexa\DoctrineSchema\MongoDb\CollectionProvider;
 /**
  * The collections of the tags. Names, fields, types and defaults are those of the eztags extension of Exponential,
  * so both can work with one database.
+ *
+ * The index idx_eztags_keyword_keyword is only here. It finds an exact keyword directly. A search that ignores upper and
+ * lower case still goes through all keywords, but in the index and not in the documents.
  */
 final class TagCollections implements CollectionProvider
 {
@@ -72,6 +75,9 @@ final class TagCollections implements CollectionProvider
                 ],
                 'indexes' => [
                     'PRIMARY' => [['keyword_id', 'locale'], true],
+                    // Not in the tables of Exponential, which leaves indexes it does not know alone. Without it every
+                    // search for a keyword reads all keywords
+                    'idx_eztags_keyword_keyword' => [['keyword'], false],
                 ],
             ],
         ];
