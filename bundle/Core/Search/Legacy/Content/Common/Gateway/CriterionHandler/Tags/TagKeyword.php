@@ -55,7 +55,7 @@ final class TagKeyword extends Tags
 
         if ($valueData !== null && count($valueData->languages ?? []) > 0) {
             if ($valueData->useAlwaysAvailable) {
-                $subSelect->where(
+                $subSelect->andWhere(
                     $queryBuilder->expr()->orX(
                         $queryBuilder->expr()->in(
                             't4.locale',
@@ -71,7 +71,7 @@ final class TagKeyword extends Tags
                     ),
                 );
             } else {
-                $subSelect->where(
+                $subSelect->andWhere(
                     $queryBuilder->expr()->in(
                         't4.locale',
                         $queryBuilder->createNamedParameter($valueData->languages, Connection::PARAM_STR_ARRAY),
@@ -84,14 +84,14 @@ final class TagKeyword extends Tags
         $criterionValue = $criterion->value;
 
         if ($criterion->operator === Criterion\Operator::LIKE) {
-            $subSelect->where(
+            $subSelect->andWhere(
                 $queryBuilder->expr()->like(
                     't4.keyword',
                     $queryBuilder->createNamedParameter($criterionValue[0], Types::STRING),
                 ),
             );
         } else {
-            $subSelect->where(
+            $subSelect->andWhere(
                 $queryBuilder->expr()->in(
                     't4.keyword',
                     $queryBuilder->createNamedParameter($criterionValue, Connection::PARAM_STR_ARRAY),
@@ -111,7 +111,7 @@ final class TagKeyword extends Tags
                 ),
             );
 
-            $subSelect->where(
+            $subSelect->andWhere(
                 $queryBuilder->expr()->in(
                     't5.contentclassattribute_id',
                     $queryBuilder->createNamedParameter($fieldDefinitionIds, Connection::PARAM_INT_ARRAY),

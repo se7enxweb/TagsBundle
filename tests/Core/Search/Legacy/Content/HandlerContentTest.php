@@ -34,10 +34,6 @@ use function file_get_contents;
 use function preg_split;
 use function sort;
 
-/**
- * @todo Test with criterion target
- * @todo Test TagKeyword criterion with languages/translations
- */
 final class HandlerContentTest extends LanguageAwareTestCase
 {
     private static Connection $dbConnection;
@@ -176,6 +172,60 @@ final class HandlerContentTest extends LanguageAwareTestCase
                 ),
             ),
         );
+    }
+
+    public function testTagKeywordFilterWithTargetNeedsTheKeyword(): void
+    {
+        $this->assertSearchResults(
+            [],
+            $this->getContentSearchHandler()->findContent(
+                new Query(
+                    [
+                        'filter' => new Criterion\TagKeyword(Query\Criterion\Operator::EQ, 'php', 'tags'),
+                        'limit' => 10,
+                        'sortClauses' => [new SortClause\ContentId()],
+                    ],
+                ),
+            ),
+        );
+    }
+
+    /**
+     * @param int[] $expectedIds
+     *
+     * @dataProvider getLanguages
+     */
+    public function testTagKeywordFilterWithLanguages(array $expectedIds, string $language, bool $useAlwaysAvailable): void
+    {
+        $this->assertSearchResults(
+            $expectedIds,
+            $this->getContentSearchHandler()->findContent(
+                new Query(
+                    [
+                        'filter' => new Criterion\TagKeyword(
+                            Query\Criterion\Operator::EQ,
+                            'eztags',
+                            null,
+                            new Criterion\Value\TagKeywordValue([$language], $useAlwaysAvailable),
+                        ),
+                        'limit' => 10,
+                        'sortClauses' => [new SortClause\ContentId()],
+                    ],
+                ),
+            ),
+        );
+    }
+
+    /**
+     * @return array<int, array{int[], string, bool}>
+     */
+    public static function getLanguages(): array
+    {
+        return [
+            [[57, 60], 'eng-GB', false],
+            [[], 'ger-DE', false],
+            [[57, 60], 'ger-DE', true],
+        ];
     }
 
     public function testTagKeywordFilterIn(): void
