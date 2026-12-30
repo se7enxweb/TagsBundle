@@ -499,7 +499,8 @@ final class MongoDb extends Gateway
      */
     private function selectKeywords(array $tag, array $keywords, ?array $translations, bool $useAlwaysAvailable): array
     {
-        if (count($translations ?? []) === 0) {
+        $translations ??= [];
+        if (count($translations) === 0) {
             return $keywords;
         }
 
@@ -507,7 +508,7 @@ final class MongoDb extends Gateway
 
         return array_values(array_filter(
             $keywords,
-            static fn (array $row): bool => in_array($row['locale'], $translations ?? [], true)
+            static fn (array $row): bool => in_array($row['locale'], $translations, true)
                 || ($useMainLanguage && ($row['language_id'] & -2) === $tag['main_language_id']),
         ));
     }
@@ -564,7 +565,7 @@ final class MongoDb extends Gateway
     private function getLanguageColumns(array $keywords, string $mainLanguageCode, bool $alwaysAvailable): array
     {
         return [
-            'main_language_id' => (int) $this->languageHandler->loadByLanguageCode($mainLanguageCode)->id,
+            'main_language_id' => $this->languageHandler->loadByLanguageCode($mainLanguageCode)->id,
             'language_mask' => $this->languageMaskGenerator->generateLanguageMaskFromLanguageCodes(
                 array_keys($keywords),
                 $alwaysAvailable,
@@ -581,7 +582,7 @@ final class MongoDb extends Gateway
         foreach ($keywords as $languageCode => $keyword) {
             $rows[] = [
                 'keyword_id' => $tagId,
-                'language_id' => (int) $this->languageHandler->loadByLanguageCode($languageCode)->id
+                'language_id' => $this->languageHandler->loadByLanguageCode($languageCode)->id
                     + (int) ($languageCode === $mainLanguageCode && $alwaysAvailable),
                 'keyword' => $keyword,
                 'locale' => $languageCode,
