@@ -13,8 +13,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # The first core with the storage on MongoDB; its branch until that is part of 6.x
-  CORE_VERSION: 'dev-services-on-mongodb as 6.0.0.99'
+  # The storage on MongoDB is in 6.x, not in a release yet
+  CORE_VERSION: '6.x-dev as 6.0.0.99'
   DOCTRINE_SCHEMA_VERSION: '6.x-dev'
 
 jobs:
