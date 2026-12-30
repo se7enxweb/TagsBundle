@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/11.5/phpunit.xsd"
+    bootstrap="vendor/autoload.php"
+    colors="true"
+    beStrictAboutOutputDuringTests="true"
+>
+    <!-- Needs EXPONENTIAL_DIR, an installed https://github.com/se7enxweb/exponential on MongoDB, and DATABASE_URL, its database, which is changed -->
+    <testsuites>
+        <testsuite name="Netgen\TagsBundle\Tests\MongoDb\Shared">
+            <directory>tests/MongoDb/Shared</directory>
+        </testsuite>
+    </testsuites>
+</phpunit>

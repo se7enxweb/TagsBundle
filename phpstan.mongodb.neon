@@ -5,6 +5,9 @@ includes:
     - vendor/phpstan/phpstan-phpunit/rules.neon
 
 parameters:
+    excludePaths:
+        # Runs with the classes of Exponential
+        - tests/MongoDb/Shared/_fixtures
     level: 8
     paths:
         - bundle/Core/Persistence/Legacy/MongoDb

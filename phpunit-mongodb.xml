@@ -10,6 +10,7 @@
     <testsuites>
         <testsuite name="Netgen\TagsBundle\Tests\MongoDb">
             <directory>tests/MongoDb</directory>
+            <exclude>tests/MongoDb/Shared</exclude>
         </testsuite>
     </testsuites>
 </phpunit>

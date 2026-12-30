@@ -22,7 +22,7 @@ use function sprintf;
 /**
  * Runs the tests of the repository with tags on MongoDB. DATABASE_URL has to be a mongodb:// address.
  */
-final class SetupFactory extends Legacy
+class SetupFactory extends Legacy
 {
     public function insertData(): void
     {
