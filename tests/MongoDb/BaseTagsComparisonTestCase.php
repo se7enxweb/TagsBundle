@@ -59,7 +59,12 @@ abstract class BaseTagsComparisonTestCase extends BaseGatewayComparisonTestCase
         }
 
         $this->insertDatabaseFixture(self::FIXTURES . 'tags_tree.php');
-        $this->insertDatabaseFixture(self::FIXTURES . 'tags_of_all_kinds.php');
+        // The importer empties the tables of each file first, so the second one is added row by row
+        foreach (require self::FIXTURES . 'tags_of_all_kinds.php' as $table => $rows) {
+            foreach ($rows as $row) {
+                $connection->insert($table, $row);
+            }
+        }
     }
 
     private function fillTagCollections(): Storage
