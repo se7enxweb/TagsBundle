@@ -34,8 +34,7 @@ parameters:
         - '#Ibexa\\Contracts\\Elasticsearch#'
         - '#Ibexa\\Elasticsearch#'
 
-        # The check for more than 62 languages is optional: a core without it is supported too
+        # The installed core has no check for more than 62 languages yet: remove this entry once PHPStan reports it as unused
         -
             message: '#Ibexa\\Core\\Persistence\\Legacy\\SharedDatabase\\ExtraLanguagesGuard#'
             path: bundle/Core/Persistence/Legacy/Tags/Gateway/ExceptionConversion.php
-            reportUnmatched: false

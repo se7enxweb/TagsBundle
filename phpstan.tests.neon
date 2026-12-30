@@ -10,8 +10,7 @@ parameters:
         - '#Missing call to parent::setUp\(\) method.#'
         - "#Call to static method PHPUnit\\\\Framework\\\\Assert::assertSame\\(\\) with 'some_value' and 'some_value' will always evaluate to true.#"
 
-        # The check for more than 62 languages is optional: a core without it is supported too
+        # The installed core has no check for more than 62 languages yet: remove this entry together with the one in phpstan.neon
         -
             message: '#Trying to mock an undefined method refuseSaving\(\)#'
             path: tests/Core/Persistence/Legacy/Tags/Gateway/ExtraLanguagesGuardTest.php
-            reportUnmatched: false
