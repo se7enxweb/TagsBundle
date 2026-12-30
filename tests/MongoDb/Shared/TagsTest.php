@@ -62,7 +62,8 @@ final class TagsTest extends TestCase
 
         $configuration = self::runInExponential('configuration');
         self::assertSame(['engine' => 'mongo', 'has_eztags' => true], $configuration);
-        foreach (['eng-US', 'ger-DE'] as $locale) {
+        // The container of the tests is set up with eng-US and eng-GB, and a search stops at a language that does not exist
+        foreach (['eng-US', 'eng-GB', 'ger-DE'] as $locale) {
             self::runStep('Language', ['mode' => 'ensure', 'locale' => $locale]);
         }
         self::runStep('ContentClass', [
