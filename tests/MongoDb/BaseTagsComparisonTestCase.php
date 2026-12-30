@@ -53,8 +53,9 @@ abstract class BaseTagsComparisonTestCase extends BaseGatewayComparisonTestCase
     {
         $connection = $this->getDatabaseConnection();
         $schema = (string) file_get_contents(self::FIXTURES . 'schema/schema.' . $this->db . '.sql');
-        $statements = array_map(trim(...), (array) preg_split('(;\s*$)m', $schema));
-        foreach (array_filter($statements, static fn (string $statement): bool => $statement !== '') as $statement) {
+        $statements = preg_split('(;\s*$)m', $schema);
+        self::assertIsArray($statements);
+        foreach (array_filter(array_map(trim(...), $statements), static fn (string $statement): bool => $statement !== '') as $statement) {
             $connection->executeStatement($statement);
         }
 
