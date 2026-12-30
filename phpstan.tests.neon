@@ -10,3 +10,8 @@ parameters:
         - '#Access to an undefined property Ibexa\\Contracts\\Core\\Repository\\Values\\ValueObject::\$id.#'
         - '#Access to an undefined property Netgen\\TagsBundle\\API\\Repository\\Values\\Tags\\Tag::\$notDefined.#'
         - '#Missing call to parent::setUp\(\) method.#'
+
+        # The installed core has no check for more than 62 languages yet: remove this entry together with the one in phpstan.neon
+        -
+            message: '#Trying to mock an undefined method refuseSaving\(\)#'
+            path: tests/Core/Persistence/Legacy/Tags/Gateway/ExtraLanguagesGuardTest.php
