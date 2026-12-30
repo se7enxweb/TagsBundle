@@ -18,11 +18,13 @@ use eZ\Publish\Core\Search\Legacy\Content\Handler;
 use eZ\Publish\Core\Search\Legacy\Content\Location\Gateway;
 use eZ\Publish\SPI\Persistence\Content as ContentObject;
 use eZ\Publish\SPI\Persistence\Content\ContentInfo;
+use eZ\Publish\SPI\Persistence\Content\Type\Handler as ContentTypeHandler;
 use eZ\Publish\SPI\Persistence\Content\VersionInfo;
 use Netgen\TagsBundle\API\Repository\Values\Content\Query\Criterion;
 use Netgen\TagsBundle\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler\Tags\TagId as TagIdCriterionHandler;
 use Netgen\TagsBundle\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler\Tags\TagKeyword as TagKeywordCriterionHandler;
 use PHPUnit\Framework\MockObject\MockObject;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 use function array_filter;
 use function array_map;
@@ -305,6 +307,8 @@ final class HandlerContentTest extends LanguageAwareTestCase
                 [
                     $this->fieldRegistry,
                     $this->getLanguageHandler(),
+                    $this->createMock(ContentTypeHandler::class),
+                    $this->createMock(EventDispatcherInterface::class),
                 ]
             )
             ->getMock();

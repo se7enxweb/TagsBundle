@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Netgen\TagsBundle\Core\Persistence\Cache;
 
 use eZ\Publish\Core\Persistence\Cache\AbstractInMemoryHandler;
+use eZ\Publish\Core\Persistence\Cache\Adapter\TransactionAwareAdapterInterface;
 use eZ\Publish\Core\Persistence\Cache\InMemory\InMemoryCache;
 use eZ\Publish\Core\Persistence\Cache\PersistenceLogger;
 use Netgen\TagsBundle\SPI\Persistence\Tags\CreateStruct;
@@ -14,7 +15,6 @@ use Netgen\TagsBundle\SPI\Persistence\Tags\SynonymCreateStruct;
 use Netgen\TagsBundle\SPI\Persistence\Tags\Tag;
 use Netgen\TagsBundle\SPI\Persistence\Tags\TagInfo;
 use Netgen\TagsBundle\SPI\Persistence\Tags\UpdateStruct;
-use Symfony\Component\Cache\Adapter\TagAwareAdapterInterface;
 
 use function array_merge;
 use function array_slice;
@@ -34,12 +34,11 @@ final class TagsHandler extends AbstractInMemoryHandler implements TagsHandlerIn
     private $tagsHandler;
 
     public function __construct(
-        TagAwareAdapterInterface $cache,
+        TransactionAwareAdapterInterface $cache,
         PersistenceLogger $logger,
         InMemoryCache $inMemory,
         TagsHandlerInterface $tagsHandler
     ) {
-        // No type hint on internal classes, parent::__construct will take care of checking that it gets what it expects.
         parent::__construct($cache, $logger, $inMemory);
         $this->tagsHandler = $tagsHandler;
     }
