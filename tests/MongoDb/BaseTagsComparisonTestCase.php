@@ -46,7 +46,11 @@ abstract class BaseTagsComparisonTestCase extends BaseGatewayComparisonTestCase
     protected function insertFixtures(): void
     {
         parent::insertFixtures();
+        $this->insertTagFixtures();
+    }
 
+    protected function insertTagFixtures(): void
+    {
         $connection = $this->getDatabaseConnection();
         $schema = (string) file_get_contents(self::FIXTURES . 'schema/schema.' . $this->db . '.sql');
         $statements = array_map(trim(...), (array) preg_split('(;\s*$)m', $schema));

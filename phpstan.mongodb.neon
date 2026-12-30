@@ -9,6 +9,8 @@ parameters:
     paths:
         - bundle/Core/Persistence/Legacy/MongoDb
         - bundle/Core/Persistence/Legacy/Tags/Gateway/MongoDb.php
+        - bundle/Core/FieldType/Tags/TagsStorage/Gateway/MongoDbStorage.php
+        - bundle/Core/Search/MongoDb
         - tests/MongoDb
     ignoreErrors:
         - identifier: missingType.iterableValue

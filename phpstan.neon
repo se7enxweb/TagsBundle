@@ -11,6 +11,8 @@ parameters:
         # Analyzed with phpstan.mongodb.neon, as they need a core with the storage on MongoDB
         - bundle/Core/Persistence/Legacy/MongoDb
         - bundle/Core/Persistence/Legacy/Tags/Gateway/MongoDb.php
+        - bundle/Core/FieldType/Tags/TagsStorage/Gateway/MongoDbStorage.php
+        - bundle/Core/Search/MongoDb
 
     ignoreErrors:
         - identifier: missingType.iterableValue
