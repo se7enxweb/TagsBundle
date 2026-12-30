@@ -8,6 +8,9 @@ parameters:
         # which cannot be excluded with ignoreErrors config
         - bundle/Core/Search/Elasticsearch/Query/Common/CriterionVisitor/Tags.php
         - bundle/Core/Search/Elasticsearch/QueryDSL/PrefixQuery.php
+        # Analyzed with phpstan.mongodb.neon, as they need a core with the storage on MongoDB
+        - bundle/Core/Persistence/Legacy/MongoDb
+        - bundle/Core/Persistence/Legacy/Tags/Gateway/MongoDb.php
 
     ignoreErrors:
         - identifier: missingType.iterableValue

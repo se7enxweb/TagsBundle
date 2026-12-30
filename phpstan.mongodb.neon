@@ -1,0 +1,14 @@
+# The classes for MongoDB need a core with the storage on MongoDB
+includes:
+    - vendor/phpstan/phpstan-strict-rules/rules.neon
+    - vendor/phpstan/phpstan-phpunit/extension.neon
+    - vendor/phpstan/phpstan-phpunit/rules.neon
+
+parameters:
+    level: 8
+    paths:
+        - bundle/Core/Persistence/Legacy/MongoDb
+        - bundle/Core/Persistence/Legacy/Tags/Gateway/MongoDb.php
+        - tests/MongoDb
+    ignoreErrors:
+        - identifier: missingType.iterableValue
