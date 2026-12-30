@@ -151,7 +151,7 @@ final class TagsTest extends TestCase
     {
         $ids = [];
         for ($i = 0; $i < 3; ++$i) {
-            $ids[] = $this->createInExponential('Exponential ' . $i);
+            $ids[] = $this->createInExponential(self::createKeyword('Exponential ' . $i));
             $ids[] = $this->createOnPlatform('Platform ' . $i)->id;
         }
 
@@ -163,13 +163,14 @@ final class TagsTest extends TestCase
 
     public function testPlatformReadsContentTaggedInExponential(): void
     {
-        $first = $this->createInExponential('First');
+        $keyword = self::createKeyword('First');
+        $first = $this->createInExponential($keyword);
         $second = $this->createOnPlatform('Second')->id;
         // A tag with the ID 0 is a new one
-        $contentId = $this->publishInExponential([[$second, 'Second', 0], [$first, 'First', 0], [0, 'Third of ' . $first, 0]]);
+        $contentId = $this->publishInExponential([[$second, 'Second', 0], [$first, $keyword, 0], [0, 'Third of ' . $first, 0]]);
 
         $value = $this->loadTags($contentId);
-        self::assertSame(['Second', 'First', 'Third of ' . $first], array_map(static fn (Tag $tag): ?string => $tag->keyword, $value->tags));
+        self::assertSame(['Second', $keyword, 'Third of ' . $first], array_map(static fn (Tag $tag): ?string => $tag->keyword, $value->tags));
         self::assertSame([$second, $first], [$value->tags[0]->id, $value->tags[1]->id]);
         foreach ($value->tags as $tag) {
             self::assertSame(1, $this->tagsService->getRelatedContentCount($tag));
@@ -179,11 +180,12 @@ final class TagsTest extends TestCase
 
     public function testExponentialReadsContentTaggedOnThePlatform(): void
     {
-        $first = $this->tagsService->loadTag($this->createInExponential('First'));
+        $keyword = self::createKeyword('First');
+        $first = $this->tagsService->loadTag($this->createInExponential($keyword));
         $second = $this->createOnPlatform('Second');
         $content = $this->publishOnPlatform([$second, $first]);
 
-        self::assertSame(['ids' => [$second->id, $first->id], 'keywords' => ['Second', 'First']], self::runInExponential('field', [$content->id, 'tags']));
+        self::assertSame(['ids' => [$second->id, $first->id], 'keywords' => ['Second', $keyword]], self::runInExponential('field', [$content->id, 'tags']));
         foreach ([$first, $second] as $tag) {
             $read = self::readTag($tag->id);
             self::assertSame([[$content->id], 1], [$read['objects'], $read['object_count']]);
@@ -203,7 +205,7 @@ final class TagsTest extends TestCase
     public function testPlatformSeesChangesOfExponential(): void
     {
         $from = $this->createOnPlatform('From')->id;
-        $to = $this->createInExponential('To');
+        $to = $this->createInExponential(self::createKeyword('To'));
         $moved = $this->createOnPlatform('Moved', $from)->id;
         $below = $this->createInExponential('Below', ['parent' => $moved]);
         $contentId = $this->publishInExponential([[$below, 'Below', $moved]]);
@@ -227,8 +229,8 @@ final class TagsTest extends TestCase
 
     public function testExponentialSeesChangesOfThePlatform(): void
     {
-        $from = $this->createInExponential('From');
-        $to = $this->tagsService->loadTag($this->createInExponential('To'));
+        $from = $this->createInExponential(self::createKeyword('From'));
+        $to = $this->tagsService->loadTag($this->createInExponential(self::createKeyword('To')));
         $moved = $this->createInExponential('Moved', ['parent' => $from]);
         $below = $this->createInExponential('Below', ['parent' => $moved]);
         $contentId = $this->publishInExponential([[$below, 'Below', $moved]]);
@@ -258,10 +260,15 @@ final class TagsTest extends TestCase
      */
     private function createInExponential(string $keyword, array $values = []): int
     {
-        // Tags at the top need keywords of their own
-        $keyword .= isset($values['parent']) || isset($values['remote_id']) ? '' : ' ' . bin2hex(random_bytes(4));
-
         return (int) self::runStep('Tag', $values + ['mode' => 'create', 'language' => 'eng-US', 'keyword' => $keyword])['tag_id'];
+    }
+
+    /**
+     * Exponential accepts a keyword only once at the top.
+     */
+    private static function createKeyword(string $keyword): string
+    {
+        return $keyword . ' ' . bin2hex(random_bytes(4));
     }
 
     private function createOnPlatform(string $keyword, int $parentId = 0, bool $alwaysAvailable = true): Tag
