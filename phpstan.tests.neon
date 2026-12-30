@@ -4,6 +4,10 @@ includes:
     - vendor/phpstan/phpstan-phpunit/rules.neon
 
 parameters:
+    excludePaths:
+        # Analyzed with phpstan.mongodb.neon, as they need a core with the storage on MongoDB
+        - tests/MongoDb
+
     ignoreErrors:
         - identifier: missingType.iterableValue
         - '#Access to an undefined property Netgen\\TagsBundle\\API\\Repository\\Values\\Tags\\Tag::\$notDefined.#'

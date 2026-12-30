@@ -1,0 +1,26 @@
+# Used when the address of the database is one of MongoDB. Nothing here is created on an SQL database.
+services:
+    netgen_tags.mongodb.collections:
+        class: Netgen\TagsBundle\Core\Persistence\Legacy\MongoDb\TagCollections
+        tags: [ibexa.mongodb.collections]
+
+    netgen_tags.api.storage_engine.legacy.handler.tags.gateway.mongodb:
+        class: Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\MongoDb
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+            - '@Ibexa\Contracts\Core\Persistence\Content\Language\Handler'
+            - '@Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: netgen_tags.api.storage_engine.legacy.handler.tags.gateway.inner }
+
+    netgen_tags.field_type.eztags.storage_gateway.mongodb:
+        class: Netgen\TagsBundle\Core\FieldType\Tags\TagsStorage\Gateway\MongoDbStorage
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+            - '@Ibexa\Contracts\Core\Persistence\Content\Language\Handler'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: netgen_tags.field_type.eztags.storage_gateway }
+
+    netgen_tags.search.mongodb.criterion_handler:
+        class: Netgen\TagsBundle\Core\Search\MongoDb\TagsHandler
+        tags: [ibexa.mongodb.search.criterion_handler]

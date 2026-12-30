@@ -6,12 +6,16 @@ namespace Netgen\TagsBundle\Tests\API\Repository\SetupFactory;
 
 use Doctrine\DBAL\Connection;
 use Ibexa\Bundle\Core\DependencyInjection\Security\PolicyProvider\PoliciesConfigBuilder;
+use Ibexa\Contracts\Core\Persistence\Content\Language\Handler as LanguageHandler;
 use Ibexa\Contracts\Core\Test\Persistence\Fixture;
 use Ibexa\Contracts\Core\Test\Persistence\Fixture\FixtureImporter;
 use Ibexa\Contracts\Core\Test\Persistence\Fixture\PhpArrayFileFixture;
 use Ibexa\Contracts\Core\Test\Repository\SetupFactory\Legacy as BaseLegacy;
 use Ibexa\Core\Base\Container\Compiler\Search\FieldRegistryPass;
+use Ibexa\Core\Base\Container\Compiler\Storage\Legacy\MongoDbServicesPass;
+use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator;
 use Netgen\TagsBundle\API\Repository\TagsService as APITagsService;
+use Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway;
 use Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase;
 use Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\ExceptionConversion;
 use Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Handler;
@@ -25,6 +29,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\YamlFileLoader;
 
 use function array_filter;
+use function class_exists;
 use function file_get_contents;
 use function preg_split;
 
@@ -32,7 +37,7 @@ use function preg_split;
  * A Test Factory is used to setup the infrastructure for a tests, based on a
  * specific repository implementation to test.
  */
-final class Legacy extends BaseLegacy
+class Legacy extends BaseLegacy
 {
     /**
      * Initial data for eztags field type.
@@ -56,11 +61,7 @@ final class Legacy extends BaseLegacy
 
         $tagsHandler = new Handler(
             new ExceptionConversion(
-                new DoctrineDatabase(
-                    $this->getDatabaseConnection(),
-                    $languageHandler,
-                    $languageMaskGenerator,
-                ),
+                $this->createTagsGateway($languageHandler, $languageMaskGenerator),
             ),
             new Mapper(
                 $languageHandler,
@@ -87,6 +88,11 @@ final class Legacy extends BaseLegacy
         $this->execPostInsertStatements();
     }
 
+    protected function createTagsGateway(LanguageHandler $languageHandler, MaskGenerator $languageMaskGenerator): Gateway
+    {
+        return new DoctrineDatabase($this->getDatabaseConnection(), $languageHandler, $languageMaskGenerator);
+    }
+
     protected function externalBuildContainer(ContainerBuilder $containerBuilder): void
     {
         $loader = new YamlFileLoader(
@@ -102,6 +108,9 @@ final class Legacy extends BaseLegacy
         $loader->load('bundle/Resources/config/storage/doctrine.yaml');
         $loader->load('bundle/Resources/config/storage/cache_disabled.yaml');
         $loader->load('bundle/Resources/config/search/legacy.yaml');
+        if (class_exists(MongoDbServicesPass::class)) {
+            $loader->load('bundle/Resources/config/storage/mongodb.yaml');
+        }
 
         $loader->load('tests/settings/settings.yaml');
         $loader->load('tests/settings/integration/legacy.yaml');

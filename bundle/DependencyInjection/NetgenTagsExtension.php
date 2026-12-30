@@ -6,6 +6,7 @@ namespace Netgen\TagsBundle\DependencyInjection;
 
 use Ibexa\Bundle\Core\DependencyInjection\Configuration\SiteAccessAware\ConfigurationProcessor;
 use Ibexa\Bundle\Core\DependencyInjection\Configuration\SiteAccessAware\ContextualizerInterface;
+use Ibexa\Core\Base\Container\Compiler\Storage\Legacy\MongoDbServicesPass;
 use RuntimeException;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\Config\Resource\FileResource;
@@ -16,6 +17,7 @@ use Symfony\Component\DependencyInjection\Loader\YamlFileLoader;
 use Symfony\Component\Yaml\Yaml;
 
 use function array_key_exists;
+use function class_exists;
 use function file_get_contents;
 
 final class NetgenTagsExtension extends Extension implements PrependExtensionInterface
@@ -47,6 +49,11 @@ final class NetgenTagsExtension extends Extension implements PrependExtensionInt
         $loader->load('view.yaml');
         $loader->load('limitations.yaml');
         $loader->load('storage/doctrine.yaml');
+        // Older versions of core store in SQL databases only
+        if (class_exists(MongoDbServicesPass::class)) {
+            $loader->load('storage/mongodb.yaml');
+        }
+
         $loader->load('admin/controllers.yaml');
         $loader->load('admin/templating.yaml');
         $loader->load('forms.yaml');

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/11.5/phpunit.xsd"
+    bootstrap="vendor/autoload.php"
+    colors="true"
+    beStrictAboutOutputDuringTests="true"
+>
+    <!-- Needs a core with the storage on MongoDB, and a replica set in the environment variable MONGODB_URL -->
+    <testsuites>
+        <testsuite name="Netgen\TagsBundle\Tests\MongoDb">
+            <directory>tests/MongoDb</directory>
+        </testsuite>
+    </testsuites>
+</phpunit>
