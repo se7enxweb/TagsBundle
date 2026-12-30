@@ -3,6 +3,7 @@
 namespace Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway;
 
 use Doctrine\DBAL\DBALException;
+use eZ\Publish\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
 use Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway;
 use Netgen\TagsBundle\SPI\Persistence\Tags\CreateStruct;
 use Netgen\TagsBundle\SPI\Persistence\Tags\SynonymCreateStruct;
@@ -20,13 +21,19 @@ class ExceptionConversion extends Gateway
     protected $innerGateway;
 
     /**
+     * @var \eZ\Publish\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard|null
+     */
+    private $guard;
+
+    /**
      * Creates a new exception conversion gateway around $innerGateway.
      *
      * @param \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway $innerGateway
      */
-    public function __construct(Gateway $innerGateway)
+    public function __construct(Gateway $innerGateway, ?ExtraLanguagesGuard $guard = null)
     {
         $this->innerGateway = $innerGateway;
+        $this->guard = $guard;
     }
 
     /**
@@ -282,6 +289,8 @@ class ExceptionConversion extends Gateway
      */
     public function moveSynonym($synonymId, $mainTagData)
     {
+        $this->refuseWithExtraLanguages();
+
         try {
             return $this->innerGateway->moveSynonym($synonymId, $mainTagData);
         } catch (DBALException $e) {
@@ -303,6 +312,8 @@ class ExceptionConversion extends Gateway
      */
     public function create(CreateStruct $createStruct, array $parentTag = null)
     {
+        $this->refuseWithExtraLanguages();
+
         try {
             return $this->innerGateway->create($createStruct, $parentTag);
         } catch (DBALException $e) {
@@ -322,6 +333,8 @@ class ExceptionConversion extends Gateway
      */
     public function update(UpdateStruct $updateStruct, $tagId)
     {
+        $this->refuseWithExtraLanguages();
+
         try {
             $this->innerGateway->update($updateStruct, $tagId);
         } catch (DBALException $e) {
@@ -343,6 +356,8 @@ class ExceptionConversion extends Gateway
      */
     public function createSynonym(SynonymCreateStruct $createStruct, array $tag)
     {
+        $this->refuseWithExtraLanguages();
+
         try {
             return $this->innerGateway->createSynonym($createStruct, $tag);
         } catch (DBALException $e) {
@@ -362,6 +377,8 @@ class ExceptionConversion extends Gateway
      */
     public function convertToSynonym($tagId, $mainTagData)
     {
+        $this->refuseWithExtraLanguages();
+
         try {
             return $this->innerGateway->convertToSynonym($tagId, $mainTagData);
         } catch (DBALException $e) {
@@ -381,6 +398,8 @@ class ExceptionConversion extends Gateway
      */
     public function transferTagAttributeLinks($tagId, $targetTagId)
     {
+        $this->refuseWithExtraLanguages();
+
         try {
             $this->innerGateway->transferTagAttributeLinks($tagId, $targetTagId);
         } catch (DBALException $e) {
@@ -400,6 +419,8 @@ class ExceptionConversion extends Gateway
      */
     public function moveSubtree(array $sourceTagData, array $destinationParentTagData = null)
     {
+        $this->refuseWithExtraLanguages();
+
         try {
             $this->innerGateway->moveSubtree($sourceTagData, $destinationParentTagData);
         } catch (DBALException $e) {
@@ -420,12 +441,24 @@ class ExceptionConversion extends Gateway
      */
     public function deleteTag($tagId)
     {
+        $this->refuseWithExtraLanguages();
+
         try {
             $this->innerGateway->deleteTag($tagId);
         } catch (DBALException $e) {
             throw new RuntimeException('Database error', 0, $e);
         } catch (PDOException $e) {
             throw new RuntimeException('Database error', 0, $e);
+        }
+    }
+
+    /**
+     * The core refuses to save when Exponential keeps more than 62 languages; an older core has no such check.
+     */
+    private function refuseWithExtraLanguages(): void
+    {
+        if ($this->guard !== null) {
+            $this->guard->refuseSaving();
         }
     }
 }
