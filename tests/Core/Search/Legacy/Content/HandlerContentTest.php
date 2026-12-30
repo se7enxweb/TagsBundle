@@ -26,6 +26,7 @@ use Ibexa\Tests\Core\Persistence\Legacy\Content\LanguageAwareTestCase;
 use Netgen\TagsBundle\API\Repository\Values\Content\Query\Criterion;
 use Netgen\TagsBundle\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler\Tags\TagId as TagIdCriterionHandler;
 use Netgen\TagsBundle\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler\Tags\TagKeyword as TagKeywordCriterionHandler;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
@@ -36,10 +37,6 @@ use function file_get_contents;
 use function preg_split;
 use function sort;
 
-/**
- * @todo Test with criterion target
- * @todo Test TagKeyword criterion with languages/translations
- */
 final class HandlerContentTest extends LanguageAwareTestCase
 {
     private static Connection $dbConnection;
@@ -182,6 +179,56 @@ final class HandlerContentTest extends LanguageAwareTestCase
                 ),
             ),
         );
+    }
+
+    public function testTagKeywordFilterWithTargetNeedsTheKeyword(): void
+    {
+        $this->assertSearchResults(
+            [],
+            $this->getContentSearchHandler()->findContent(
+                new Query(
+                    [
+                        'filter' => new Criterion\TagKeyword(Query\Criterion\Operator::EQ, 'php', 'tags'),
+                        'limit' => 10,
+                        'sortClauses' => [new SortClause\ContentId()],
+                    ],
+                ),
+            ),
+        );
+    }
+
+    /**
+     * @param int[] $expectedIds
+     */
+    #[DataProvider('getLanguages')]
+    public function testTagKeywordFilterWithLanguages(array $expectedIds, string $language, bool $useAlwaysAvailable): void
+    {
+        $this->assertSearchResults(
+            $expectedIds,
+            $this->getContentSearchHandler()->findContent(
+                new Query(
+                    [
+                        'filter' => new Criterion\TagKeyword(
+                            Query\Criterion\Operator::EQ,
+                            'eztags',
+                            null,
+                            new Criterion\Value\TagKeywordValue([$language], $useAlwaysAvailable),
+                        ),
+                        'limit' => 10,
+                        'sortClauses' => [new SortClause\ContentId()],
+                    ],
+                ),
+            ),
+        );
+    }
+
+    public static function getLanguages(): iterable
+    {
+        return [
+            [[57, 60], 'eng-GB', false],
+            [[], 'ger-DE', false],
+            [[57, 60], 'ger-DE', true],
+        ];
     }
 
     public function testTagKeywordFilterIn(): void
