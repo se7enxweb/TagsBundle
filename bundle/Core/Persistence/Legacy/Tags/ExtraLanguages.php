@@ -41,7 +41,7 @@ final class ExtraLanguages
     public function isExtra(string $languageCode): bool
     {
         return $this->isEnabled()
-            && LanguageSet::isExtraId((int) $this->languageHandler->loadByLanguageCode($languageCode)->id);
+            && LanguageSet::isExtraId($this->languageHandler->loadByLanguageCode($languageCode)->id);
     }
 
     /**
@@ -84,12 +84,17 @@ final class ExtraLanguages
         $languages = $this->languageHandler->loadListByLanguageCodes(
             array_values(array_unique(array_column($keywords, 'locale'))),
         );
+        $extraIds = [];
+        foreach ($languages as $language) {
+            if (LanguageSet::isExtraId($language->id)) {
+                $extraIds[$language->languageCode] = $language->id;
+            }
+        }
 
         $languageIds = [];
         foreach ($keywords as $keyword) {
-            $language = $languages[$keyword['locale']] ?? null;
-            if ($language !== null && LanguageSet::isExtraId((int) $language->id)) {
-                $languageIds[(int) $keyword['keyword_id']][$keyword['locale']] = (int) $language->id;
+            if (isset($extraIds[$keyword['locale']])) {
+                $languageIds[(int) $keyword['keyword_id']][$keyword['locale']] = $extraIds[$keyword['locale']];
             }
         }
 
