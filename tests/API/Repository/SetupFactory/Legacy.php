@@ -14,7 +14,6 @@ use Ibexa\Contracts\Core\Test\Repository\SetupFactory\Legacy as BaseLegacy;
 use Ibexa\Core\Base\Container\Compiler\Search\FieldRegistryPass;
 use Ibexa\Core\Base\Container\Compiler\Storage\Legacy\MongoDbServicesPass;
 use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator;
-use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
 use Netgen\TagsBundle\API\Repository\TagsService as APITagsService;
 use Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway;
 use Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase;
@@ -25,7 +24,6 @@ use Netgen\TagsBundle\Core\Repository\TagsMapper;
 use Netgen\TagsBundle\Core\Repository\TagsService;
 use Netgen\TagsBundle\DependencyInjection\Compiler\DefaultStorageEnginePass;
 use Netgen\TagsBundle\DependencyInjection\Security\PolicyProvider\TagsPolicyProvider;
-use ReflectionClass;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\YamlFileLoader;
@@ -48,8 +46,6 @@ class Legacy extends BaseLegacy
      * Initial data for eztags field type.
      */
     private static Fixture $tagsInitialData;
-
-    private static bool $savesContentInExtraLanguages = false;
 
     private Connection $connection;
 
@@ -95,32 +91,6 @@ class Legacy extends BaseLegacy
         }
 
         $this->getDatabaseConnection()->insert('ibexa_site_data', self::EXTRA_LANGUAGES_STATE);
-    }
-
-    /**
-     * Whether this core can save content in languages without a bit, though it still refuses to outside of tests.
-     */
-    public static function canSaveContentInExtraLanguages(): bool
-    {
-        if (!class_exists(ExtraLanguagesGuard::class)) {
-            return false;
-        }
-
-        foreach ((new ReflectionClass(ExtraLanguagesGuard::class))->getConstructor()?->getParameters() ?? [] as $parameter) {
-            if ($parameter->getName() === 'isSavingSupported') {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * Has to be called before the first use of the container.
-     */
-    public static function saveContentInExtraLanguages(): void
-    {
-        self::$savesContentInExtraLanguages = true;
     }
 
     public function disableExtraLanguages(): void
@@ -170,10 +140,6 @@ class Legacy extends BaseLegacy
 
         $loader->load('tests/settings/settings.yaml');
         $loader->load('tests/settings/integration/legacy.yaml');
-
-        if (self::$savesContentInExtraLanguages) {
-            $containerBuilder->getDefinition(ExtraLanguagesGuard::class)->setArgument('$isSavingSupported', true);
-        }
 
         $containerBuilder->addCompilerPass(new FieldRegistryPass());
         $containerBuilder->addCompilerPass(new DefaultStorageEnginePass());

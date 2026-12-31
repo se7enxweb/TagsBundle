@@ -6,8 +6,9 @@ namespace Netgen\TagsBundle\Tests\API\Repository;
 
 use Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException;
 use Ibexa\Contracts\Core\Repository\Values\Content\Content;
-use Ibexa\Core\Persistence\Legacy\Content\UrlAlias\ExtraLanguage\ExtraLanguageAliases;
+use Ibexa\Contracts\Core\Repository\Values\Content\Language;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesSupport;
 use Ibexa\Tests\Integration\Core\Repository\BaseTestCase;
 use Netgen\TagsBundle\API\Repository\TagsService;
 use Netgen\TagsBundle\API\Repository\Values\Tags\Tag;
@@ -34,10 +35,6 @@ final class ExtraLanguagesTest extends BaseTestCase
 
     protected function setUp(): void
     {
-        if ($this->name() === 'testNewTagInContent' && Legacy::canSaveContentInExtraLanguages()) {
-            Legacy::saveContentInExtraLanguages();
-        }
-
         $repository = $this->getRepository();
         if ($this->name() !== 'testSavingWithoutExtraLanguages') {
             $this->getTagsSetupFactory()->enableExtraLanguages(self::LANGUAGES);
@@ -120,10 +117,14 @@ final class ExtraLanguagesTest extends BaseTestCase
     }
 
     /**
-     * The service of a website, with the check of the core.
+     * A core that cannot save in such languages refuses it for tags, too.
      */
     public function testCoreRefusesToSave(): void
     {
+        if (class_exists(ExtraLanguagesSupport::class)) {
+            self::markTestSkipped('The core can save in languages beyond the 62 from 6.0.0.9 on.');
+        }
+
         $service = $this->getServiceOfWebsite();
         $tag = $service->loadTag(40);
         $number = $service->getTagChildrenCount($service->loadTag(16));
@@ -171,8 +172,8 @@ final class ExtraLanguagesTest extends BaseTestCase
      */
     public function testNewTagInContent(): void
     {
-        if (!Legacy::canSaveContentInExtraLanguages()) {
-            self::markTestSkipped('The installed core cannot save content in languages beyond the 62.');
+        if (!class_exists(ExtraLanguagesSupport::class)) {
+            self::markTestSkipped('The core can save content in languages beyond the 62 from 6.0.0.9 on.');
         }
 
         $contentService = $this->getRepository(false)->getContentService();
@@ -181,37 +182,34 @@ final class ExtraLanguagesTest extends BaseTestCase
 
         $updateStruct = $contentService->newContentUpdateStruct();
         $updateStruct->initialLanguageCode = 'gsw-CH';
-        $updateStruct->setField('name', 'Alpe', 'gsw-CH');
         $updateStruct->setField('tags', new Value([self::createNewTag('Bärg'), $this->tagsService->loadTag(40)]), 'gsw-CH');
         $draft = $contentService->updateContent($draft->getVersionInfo(), $updateStruct);
 
-        $content = $contentService->loadContent($draft->id, null, $draft->getVersionInfo()->versionNo);
+        $content = $contentService->loadContent($draft->id, Language::ALL, $draft->getVersionInfo()->versionNo);
         self::assertSame([], self::getTags($content, 'eng-GB'));
         $tags = self::getTags($content, 'gsw-CH');
         self::assertCount(2, $tags);
         self::assertSame(40, $tags[1]->id);
         self::assertSame('eng-GB', $tags[0]->mainLanguageCode);
         self::assertLanguages(['eng-GB', 'gsw-CH'], $tags[0]);
-        self::assertSame(['Bärg', 'Bärg'], [$tags[0]->getKeyword('eng-GB'), $tags[0]->getKeyword('gsw-CH')]);
+        // The tags of a field come with the keywords in the languages of the website, so the tag is read on its own
+        $tag = $this->tagsService->loadTag($tags[0]->id);
+        self::assertSame(['Bärg', 'Bärg'], [$tag->getKeyword('eng-GB'), $tag->getKeyword('gsw-CH')]);
 
         // The same word again is the same tag
         $updateStruct = $contentService->newContentUpdateStruct();
         $updateStruct->initialLanguageCode = 'nds-DE';
-        $updateStruct->setField('name', 'Alpen', 'nds-DE');
+        $updateStruct->setField('tags', new Value([$this->tagsService->loadTag(40)]), 'nds-DE');
         $updateStruct->setField('tags', new Value([self::createNewTag('Bärg')]), 'gsw-CH');
         $draft = $contentService->updateContent($draft->getVersionInfo(), $updateStruct);
         self::assertSame([$tags[0]->id], array_map(static fn (Tag $tag): int => $tag->id, self::getTags($draft, 'gsw-CH')));
         self::assertSame(1, $this->tagsService->getTagsByKeywordCount('Bärg', 'gsw-CH'));
 
-        if (!class_exists(ExtraLanguageAliases::class)) {
-            return;
-        }
-
         $content = $contentService->publishVersion($draft->getVersionInfo());
         self::assertSame([$tags[0]->id], array_map(static fn (Tag $tag): int => $tag->id, self::getTags($content, 'gsw-CH')));
         $draft = $contentService->createContentDraft($content->contentInfo);
         self::assertSame([$tags[0]->id], array_map(static fn (Tag $tag): int => $tag->id, self::getTags(
-            $contentService->loadContent($draft->id, null, $draft->getVersionInfo()->versionNo),
+            $contentService->loadContent($draft->id, Language::ALL, $draft->getVersionInfo()->versionNo),
             'gsw-CH',
         )));
     }
@@ -234,8 +232,9 @@ final class ExtraLanguagesTest extends BaseTestCase
     private static function getTags(Content $content, string $languageCode): array
     {
         $value = $content->getFieldValue('tags', $languageCode);
+        self::assertInstanceOf(Value::class, $value, $languageCode);
 
-        return $value instanceof Value ? $value->tags : [];
+        return $value->tags;
     }
 
     private function createContentWithTags(): Content
@@ -245,14 +244,12 @@ final class ExtraLanguagesTest extends BaseTestCase
         $typeStruct = $typeService->newContentTypeCreateStruct('with_tags');
         $typeStruct->mainLanguageCode = 'eng-GB';
         $typeStruct->names = ['eng-GB' => 'With tags'];
-        $typeStruct->nameSchema = '<name>';
-        foreach ([['name', 'ezstring'], ['tags', 'eztags']] as $position => [$identifier, $fieldType]) {
-            $fieldStruct = $typeService->newFieldDefinitionCreateStruct($identifier, $fieldType);
-            $fieldStruct->names = ['eng-GB' => $identifier];
-            $fieldStruct->isTranslatable = true;
-            $fieldStruct->position = $position + 1;
-            $typeStruct->addFieldDefinition($fieldStruct);
-        }
+        $typeStruct->nameSchema = '<tags>';
+        $fieldStruct = $typeService->newFieldDefinitionCreateStruct('tags', 'eztags');
+        $fieldStruct->names = ['eng-GB' => 'Tags'];
+        $fieldStruct->isTranslatable = true;
+        $fieldStruct->position = 1;
+        $typeStruct->addFieldDefinition($fieldStruct);
         $type = $typeService->createContentType($typeStruct, [$typeService->loadContentTypeGroupByIdentifier('Content')]);
         $typeService->publishContentTypeDraft($type);
 
@@ -260,7 +257,7 @@ final class ExtraLanguagesTest extends BaseTestCase
             $typeService->loadContentTypeByIdentifier('with_tags'),
             'eng-GB',
         );
-        $contentStruct->setField('name', 'Alps');
+        $contentStruct->setField('tags', new Value());
 
         return $repository->getContentService()->createContent(
             $contentStruct,

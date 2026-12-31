@@ -7,6 +7,7 @@ namespace Netgen\TagsBundle\Tests\Core\Persistence\Legacy\Tags;
 use Ibexa\Contracts\Core\Persistence\Content\Language\Handler as LanguageHandler;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\SiteData;
+use LogicException;
 use Netgen\TagsBundle\Core\Persistence\Legacy\Tags\ExtraLanguages;
 
 /**
@@ -27,6 +28,12 @@ final class ExtraLanguagesFactory
             public function getValue(string $name): ?string
             {
                 return $name === ExtraLanguagesGuard::STATE_NAME ? $this->state : null;
+            }
+
+            // Asked for by the interface from core 6.0.0.9 on
+            public function setValue(string $name, string $value): void
+            {
+                throw new LogicException('Nothing is written here.');
             }
 
             public function getDatabaseId(): string
