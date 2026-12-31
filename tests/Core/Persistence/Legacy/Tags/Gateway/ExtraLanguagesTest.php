@@ -69,7 +69,7 @@ final class ExtraLanguagesTest extends TestCase
         self::assertSame([2, 4, self::GSW, self::NDS], $this->handler->loadTagInfo(301)->languageIds);
         self::assertSame([2, 4, self::GSW, self::NDS], $this->handler->loadTagInfoByRemoteId('extra-301')->languageIds);
         self::assertSame([2, 4, self::GSW, self::NDS], $this->handler->loadByRemoteId('extra-301', ['eng-GB'])->languageIds);
-        self::assertSame([8], $this->handler->loadTagInfo(16)->languageIds);
+        self::assertSame([2], $this->handler->loadTagInfo(16)->languageIds);
     }
 
     /**
@@ -216,6 +216,7 @@ final class ExtraLanguagesTest extends TestCase
         $createStruct->mainLanguageCode = 'gsw-CH';
         $createStruct->keywords = ['gsw-CH' => 'Hüsli', 'eng-GB' => 'house'];
         $createStruct->remoteId = 'new-tag';
+        $createStruct->alwaysAvailable = true;
         $synonymCreateStruct = new SynonymCreateStruct();
         $synonymCreateStruct->mainTagId = 301;
         $synonymCreateStruct->mainLanguageCode = 'gsw-CH';
@@ -297,6 +298,7 @@ final class ExtraLanguagesTest extends TestCase
         $createStruct->mainLanguageCode = 'ger-DE';
         $createStruct->keywords = ['ger-DE' => 'neu', 'eng-GB' => 'new'];
         $createStruct->remoteId = 'new-tag';
+        $createStruct->alwaysAvailable = true;
         $id = $handler->create($createStruct)->id;
         $updateStruct = new UpdateStruct();
         $updateStruct->keywords = ['ger-DE' => 'neuer'];
