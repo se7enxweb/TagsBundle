@@ -9,13 +9,13 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # The storage on MongoDB is in 6.x, not in a release yet
+  # The next version of the core, besides the published one
   CORE_VERSION: '6.x-dev as 6.0.0.99'
   DOCTRINE_SCHEMA_VERSION: '6.x-dev'
 
 jobs:
   tests:
-    name: MongoDB ${{ matrix.mongodb }}
+    name: MongoDB ${{ matrix.mongodb }} / core ${{ matrix.core }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -23,6 +23,7 @@ jobs:
       fail-fast: false
       matrix:
         mongodb: ['5.0', '8.0']
+        core: ['published', '6.x-dev']
 
     env:
       MONGODB_URL: mongodb://127.0.0.1:27017/tags_test
@@ -53,6 +54,7 @@ jobs:
           coverage: none
 
       - run: composer require --no-update "se7enxweb/exponential-platform-dxp-core:${CORE_VERSION}" "se7enxweb/doctrine-schema:${DOCTRINE_SCHEMA_VERSION}"
+        if: matrix.core == '6.x-dev'
       - run: composer update --prefer-dist
 
       - run: vendor/bin/phpunit -c phpunit-mongodb.xml --colors=always --fail-on-skipped
