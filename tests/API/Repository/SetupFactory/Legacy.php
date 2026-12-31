@@ -39,6 +39,8 @@ use function preg_split;
  */
 class Legacy extends BaseLegacy
 {
+    protected const array EXTRA_LANGUAGES_STATE = ['name' => 'exp-extra-languages', 'value' => 'enabled'];
+
     /**
      * Initial data for eztags field type.
      */
@@ -76,6 +78,26 @@ class Legacy extends BaseLegacy
         );
     }
 
+    /**
+     * Switches languages without a bit on, as Exponential does. Nothing may have asked for languages before.
+     *
+     * @param array<string, int> $languages ids by code
+     */
+    public function enableExtraLanguages(array $languages): void
+    {
+        foreach ($languages as $languageCode => $id) {
+            $this->getDatabaseConnection()->insert('exp_language', ['id' => $id, 'locale' => $languageCode, 'name' => $languageCode]);
+        }
+
+        $this->getDatabaseConnection()->insert('ibexa_site_data', self::EXTRA_LANGUAGES_STATE);
+    }
+
+    public function disableExtraLanguages(): void
+    {
+        $this->getDatabaseConnection()->executeStatement('DELETE FROM exp_language');
+        $this->getDatabaseConnection()->delete('ibexa_site_data', self::EXTRA_LANGUAGES_STATE);
+    }
+
     public function insertData(): void
     {
         parent::insertData();
@@ -90,7 +112,10 @@ class Legacy extends BaseLegacy
 
     protected function createTagsGateway(LanguageHandler $languageHandler, MaskGenerator $languageMaskGenerator): Gateway
     {
-        return new DoctrineDatabase($this->getDatabaseConnection(), $languageHandler, $languageMaskGenerator);
+        /** @var \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\ExtraLanguages $extraLanguages */
+        $extraLanguages = $this->getServiceContainer()->get('netgen_tags.test.extra_languages');
+
+        return new DoctrineDatabase($this->getDatabaseConnection(), $languageHandler, $languageMaskGenerator, $extraLanguages);
     }
 
     protected function externalBuildContainer(ContainerBuilder $containerBuilder): void

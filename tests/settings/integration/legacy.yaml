@@ -28,3 +28,7 @@ services:
     netgen_tags.ibexa.persistence.legacy.language.mask_generator:
         alias: Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator
         public: true
+
+    netgen_tags.test.extra_languages:
+        alias: netgen_tags.extra_languages
+        public: true
