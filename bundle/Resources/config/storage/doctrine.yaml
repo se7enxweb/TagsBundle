@@ -27,6 +27,7 @@ services:
         class: Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\ExceptionConversion
         arguments:
             - "@eztags.api.storage_engine.legacy.handler.tags.gateway.inner"
+            - '@?ezpublish.persistence.legacy.extra_languages_guard'
 
     eztags.api.storage_engine.legacy.handler.tags:
         class: Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Handler
