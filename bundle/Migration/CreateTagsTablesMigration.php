@@ -10,6 +10,7 @@ use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\AbstractMigration;
 use Ibexa\Contracts\DoctrineMigrations\Migrations\IbexaMigrationInterface;
 use Ibexa\Contracts\DoctrineSchema\Builder\SchemaBuilderInterface;
+use Netgen\TagsBundle\Installer\TableCheck;
 use Psr\Log\LoggerInterface;
 
 use function in_array;
@@ -60,7 +61,7 @@ final class CreateTagsTablesMigration extends AbstractMigration implements Ibexa
         // Only these tables are looked up: reading the whole schema fails on SQLite where Exponential keeps full-text tables
         // Tags in one language only: the update creates eztags_keyword itself and fills it from the tags
         $this->abortIf(
-            $this->sm->tablesExist(['eztags'])
+            TableCheck::exists($this->connection, 'eztags')
             && !$this->sm->introspectTableByUnquotedName('eztags')->hasColumn('main_language_id'),
             'The table "eztags" has the structure of eztags 1.x, without languages. Update it first with the files of the Exponential extension eztags: '
             . 'extension/eztags/update/database/mysql/2.0/eztags-dbupdate-1.4-to-2.0.sql, '
@@ -71,7 +72,7 @@ final class CreateTagsTablesMigration extends AbstractMigration implements Ibexa
             $tableName = $table->getObjectName()->toString();
 
             // Exponential uses the same tables, so each one that exists stays as it is
-            if (!in_array($tableName, self::TABLES, true) || $this->sm->tablesExist([$tableName])) {
+            if (!in_array($tableName, self::TABLES, true) || TableCheck::exists($this->connection, $tableName)) {
                 continue;
             }
 
