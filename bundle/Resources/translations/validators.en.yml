@@ -3,5 +3,6 @@ netgen_tags.tag.synonym: 'Selected tag can not be a synonym.'
 netgen_tags.tag.invalid_tag: 'Tag is invalid.'
 
 netgen_tags.language.no_language: 'Language code %languageCode% does not exist.'
+netgen_tags.language.not_main_language: 'Only the first 62 languages of the website can be the main language of a tag. Add %languageCode% as a translation.'
 
 netgen_tags.remote_id.remote_id_exists: 'Tag with remote ID "%remoteId%" already exists.'
