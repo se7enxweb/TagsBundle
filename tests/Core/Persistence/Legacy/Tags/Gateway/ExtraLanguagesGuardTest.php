@@ -16,6 +16,9 @@ use ReflectionClass;
 use RuntimeException;
 use Symfony\Component\Yaml\Yaml;
 
+use function class_exists;
+use function dirname;
+
 final class ExtraLanguagesGuardTest extends TestCase
 {
     private const SERVICE = 'ezpublish.persistence.legacy.extra_languages_guard';
