@@ -20,24 +20,38 @@
     ],
     "require": {
         "php": "^7.3 || ^8.0 || ^8.3 || ^8.4 || ^8.5",
-	"se7enxweb/ezpublish-kernel": "~7.5.33",
-        "se7enxweb/ezplatform-admin-ui": "^1.5.33",
-        "se7enxweb/ezplatform-rest": "^1.3.26",
-        "se7enxweb/ezplatform-content-forms": "^1.0",
-        "se7enxweb/ezplatform-solr-search-engine": "^1.6",
-        "se7enxweb/ez-core-extra-bundle": "^3.0.1",
-        "symfony/translation-contracts": "^2.0.1",
-        "pagerfanta/pagerfanta": "^2.1.3",
-        "doctrine/collections": "^1.6",
-        "twig/twig": "^2.16.1"
+        "ezsystems/ezplatform-kernel": "^1.3",
+        "ezsystems/ezplatform-admin-ui": "^2.3",
+        "ezsystems/ezplatform-rest": "^1.3",
+        "ezsystems/ezplatform-content-forms": "^1.3",
+        "ezsystems/ezplatform-solr-search-engine": "^3.3",
+        "lolautruche/ez-core-extra-bundle": "^3.0",
+        "symfony/translation-contracts": "^2.0 || ^3.0",
+        "pagerfanta/pagerfanta": "^2.7 || ^3.6",
+        "doctrine/collections": "^1.8 || ^2.0",
+        "twig/twig": "^3.4"
     },
     "require-dev": {
-        "symfony/var-dumper": "^5.0",
-        "phpunit/phpunit": "^9.0",
+        "symfony/var-dumper": "^5.4",
+        "phpunit/phpunit": "^9.5",
         "phpstan/phpstan": "^1.1",
         "phpstan/phpstan-strict-rules": "^1.0",
         "phpstan/phpstan-symfony": "^1.0",
         "phpstan/phpstan-phpunit": "^1.0"
+    },
+    "config": {
+        "policy": {
+            "advisories": {
+                "ignore-id": {
+                    "PKSA-w9tt-7782-78jx": "Paths with malformed UTF-8 are rejected in se7enxweb/flysystem 1.1.11, which brings the correction of league/flysystem 3.35.3 to the 1.x line it replaces (CVE-2026-102601)."
+                }
+            }
+        },
+        "audit": {
+            "ignore": {
+                "PKSA-w9tt-7782-78jx": "Paths with malformed UTF-8 are rejected in se7enxweb/flysystem 1.1.11, which brings the correction of league/flysystem 3.35.3 to the 1.x line it replaces (CVE-2026-102601)."
+            }
+        }
     },
     "minimum-stability": "dev",
     "prefer-stable": true,
@@ -55,7 +69,7 @@
     "autoload-dev": {
         "psr-4": {
             "Netgen\\TagsBundle\\Tests\\": "tests/",
-            "EzSystems\\EzPlatformSolrSearchEngine\\Tests\\": "vendor/se7enxweb/ezplatform-solr-search-engine/tests/lib"
+            "EzSystems\\EzPlatformSolrSearchEngine\\Tests\\": "vendor/ezsystems/ezplatform-solr-search-engine/tests/lib"
         },
         "files": [
             "vendor/symfony/var-dumper/Resources/functions/dump.php"
