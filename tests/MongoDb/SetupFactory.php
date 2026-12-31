@@ -47,7 +47,7 @@ class SetupFactory extends Legacy
 
     public function disableExtraLanguages(): void
     {
-        $this->getService(Storage::class)->delete('exp_language', []);
+        $this->getService(Storage::class)->delete('exp_language', ['id' => ['not' => 0]]);
         $this->getService(Connection::class)->delete('ezsite_data', self::EXTRA_LANGUAGES_STATE);
     }
 

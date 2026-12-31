@@ -109,6 +109,7 @@ final class ExtraLanguagesTest extends BaseTagsComparisonTestCase
                 $createStruct->mainLanguageCode = $mainLanguageCode;
                 $createStruct->keywords = ['gsw-CH' => 'Hüsli', 'ger-DE' => 'Haus'];
                 $createStruct->remoteId = 'new-tag';
+                $createStruct->alwaysAvailable = true;
                 $gateway->create($createStruct, $gateway->getBasicTagData(301));
             }];
 

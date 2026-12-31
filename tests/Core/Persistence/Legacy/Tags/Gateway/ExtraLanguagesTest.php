@@ -270,7 +270,6 @@ final class ExtraLanguagesTest extends TestCase
         $connection = DriverManager::getConnection(
             ['driver' => 'pdo_sqlite', 'memory' => true, 'wrapperClass' => RecordingConnection::class],
         );
-        self::assertInstanceOf(RecordingConnection::class, $connection);
         self::createSchema($connection, 'sqlite');
         foreach (require self::FIXTURES . 'tags_tree.php' as $table => $rows) {
             foreach ($rows as $row) {
