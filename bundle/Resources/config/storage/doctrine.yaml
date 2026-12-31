@@ -1,4 +1,10 @@
 services:
+    netgen_tags.extra_languages:
+        class: Netgen\TagsBundle\Core\Persistence\Legacy\Tags\ExtraLanguages
+        arguments:
+            - "@Ibexa\\Contracts\\Core\\Persistence\\Content\\Language\\Handler"
+            - '@?Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard'
+
     netgen_tags.field_type.eztags.converter:
         class: Netgen\TagsBundle\Core\Persistence\Legacy\Content\FieldValue\Converter\Tags
         tags:
@@ -9,6 +15,7 @@ services:
         arguments:
             - "@ibexa.persistence.connection"
             - "@Ibexa\\Contracts\\Core\\Persistence\\Content\\Language\\Handler"
+            - "@netgen_tags.extra_languages"
 
     netgen_tags.api.storage_engine.legacy.handler.tags.mapper:
         class: Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Mapper
@@ -22,6 +29,7 @@ services:
             - "@ibexa.persistence.connection"
             - "@Ibexa\\Contracts\\Core\\Persistence\\Content\\Language\\Handler"
             - "@Ibexa\\Core\\Persistence\\Legacy\\Content\\Language\\MaskGenerator"
+            - "@netgen_tags.extra_languages"
 
     netgen_tags.api.storage_engine.legacy.handler.tags.gateway.exception_conversion:
         class: Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\ExceptionConversion

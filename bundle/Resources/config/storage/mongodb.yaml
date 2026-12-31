@@ -10,6 +10,7 @@ services:
             - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
             - '@Ibexa\Contracts\Core\Persistence\Content\Language\Handler'
             - '@Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator'
+            - '@netgen_tags.extra_languages'
         tags:
             - { name: ibexa.mongodb.replaces, service: netgen_tags.api.storage_engine.legacy.handler.tags.gateway.inner }
 
@@ -18,6 +19,7 @@ services:
         arguments:
             - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
             - '@Ibexa\Contracts\Core\Persistence\Content\Language\Handler'
+            - '@netgen_tags.extra_languages'
         tags:
             - { name: ibexa.mongodb.replaces, service: netgen_tags.field_type.eztags.storage_gateway }
 
