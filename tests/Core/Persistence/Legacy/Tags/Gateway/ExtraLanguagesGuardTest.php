@@ -15,7 +15,7 @@ use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use RuntimeException;
 use Symfony\Component\Yaml\Yaml;
-
+use function call_user_func_array;
 use function class_exists;
 use function dirname;
 
@@ -32,7 +32,7 @@ final class ExtraLanguagesGuardTest extends TestCase
             $inner->expects(self::never())->method($method);
 
             try {
-                $gateway->{$method}(...$arguments);
+                self::call($gateway, $method, $arguments);
             } catch (RuntimeException $e) {
                 self::assertSame(ExtraLanguagesGuard::MESSAGE, $e->getMessage(), $method);
 
@@ -86,8 +86,18 @@ final class ExtraLanguagesGuardTest extends TestCase
 
         foreach (self::getCalls() as $method => $arguments) {
             $inner->expects(self::once())->method($method)->with(...$arguments);
-            $gateway->{$method}(...$arguments);
+            self::call($gateway, $method, $arguments);
         }
+    }
+
+    /**
+     * @param array<int, mixed> $arguments
+     */
+    private static function call(Gateway $gateway, string $method, array $arguments): void
+    {
+        $callback = [$gateway, $method];
+        self::assertIsCallable($callback);
+        call_user_func_array($callback, $arguments);
     }
 
     /**
