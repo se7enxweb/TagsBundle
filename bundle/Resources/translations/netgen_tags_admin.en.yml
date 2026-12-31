@@ -1,6 +1,6 @@
-menu.main_menu.header: 'Netgen Tags'
+menu.main_menu.header: 'Tags'
 
-pagelayout.title: 'Netgen Tags'
+pagelayout.title: 'Tags'
 pagelayout.you_are_here: 'You are here'
 
 dashboard.title: 'Tags dashboard'
