@@ -21,9 +21,26 @@ jobs:
       - uses: actions/checkout@v2
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.0'
+          php-version: '8.3'
           coverage: none
 
+      # The packages of the Exponential Platform replace the original ones, which need a version of Guzzle with
+      # security advisories, so Composer does not install them any more
+      - run: >-
+          composer require --no-update
+          "se7enxweb/ezplatform-kernel:^1.3.49"
+          "se7enxweb/ezplatform-admin-ui:^2.3.44"
+          "se7enxweb/ezplatform-rest:^1.3.27"
+          "se7enxweb/ezplatform-content-forms:^1.3.19"
+          "se7enxweb/ezplatform-solr-search-engine:^3.3.19"
+          "twig/twig:^3.32.1"
+          "lcobucci/jwt:^5.6.2"
+
       - run: composer update --prefer-dist
+
+      # The tests read files of these packages under their original names
+      - run: >-
+          mkdir -p vendor/ezsystems &&
+          ln -s ../se7enxweb/ezplatform-kernel ../se7enxweb/ezplatform-solr-search-engine vendor/ezsystems/
 
       - run: composer ${{ matrix.script }}
