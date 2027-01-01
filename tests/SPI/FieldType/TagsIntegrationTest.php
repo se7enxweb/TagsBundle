@@ -197,6 +197,23 @@ final class TagsIntegrationTest extends BaseIntegrationTest
     }
 
     /**
+     * @depends testCreateContent
+     */
+    public function testLoadField(): Content
+    {
+        return self::sortFields(parent::testLoadField());
+    }
+
+    /**
+     * @param mixed $contentId
+     * @param mixed $contentVersion
+     */
+    protected function updateContent($contentId, $contentVersion, Field $field): Content
+    {
+        return self::sortFields(parent::updateContent($contentId, $contentVersion, $field));
+    }
+
+    /**
      * Returns a hash version of tag for tests.
      */
     private function getTagHash1(): array
@@ -234,23 +251,6 @@ final class TagsIntegrationTest extends BaseIntegrationTest
             'main_language_code' => 'eng-GB',
             'language_codes' => ['eng-GB'],
         ];
-    }
-
-    /**
-     * @depends testCreateContent
-     */
-    public function testLoadField(): Content
-    {
-        return self::sortFields(parent::testLoadField());
-    }
-
-    /**
-     * @param mixed $contentId
-     * @param mixed $contentVersion
-     */
-    protected function updateContent($contentId, $contentVersion, Field $field): Content
-    {
-        return self::sortFields(parent::updateContent($contentId, $contentVersion, $field));
     }
 
     /**
