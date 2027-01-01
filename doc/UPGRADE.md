@@ -11,6 +11,17 @@ twice. A database made by the installer (`bundle/Resources/schema`) has 64 bit c
 * MySQL: `bundle/Resources/sql/upgrade/mysql/4.0/dbupdate-language-columns.sql`
 * PostgreSQL: `bundle/Resources/sql/upgrade/postgresql/4.0/dbupdate-language-columns.sql`
 
+Tags in more than 62 languages
+------------------------------
+
+Exponential can keep more than 62 languages on a website. What the bundle does with the tags then depends on the kernel:
+
+* Up to kernel 1.3.50, tags can be read and saving them is refused. No keyword is removed.
+* With a later kernel that can save in these languages, tags have keywords in them, too. Such a language cannot be the main
+  language of a tag: choose one of the first 62 and add the other as a translation.
+
+Nothing changes on a website with up to 62 languages.
+
 Upgrade from 3.4 to 4.0
 -----------------------
 
