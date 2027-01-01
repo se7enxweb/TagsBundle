@@ -1,0 +1,45 @@
+{% extends '@NetgenTags/admin/netgen_admin_ui/pagelayout_base.html.twig' %}
+
+{% trans_default_domain 'netgen_tags_admin' %}
+
+{% block title %}
+    {{ 'pagelayout.title'|trans }}
+{% endblock %}
+
+{% block stylesheets %}
+    {{ parent() }}
+    {% include '@NetgenTags/admin/stylesheets.html.twig' %}
+{% endblock %}
+
+{% block javascripts %}
+    {{ parent() }}
+    {% include '@NetgenTags/admin/javascripts.html.twig' %}
+{% endblock %}
+
+{% block pre_content %}
+    {{ parent() }}
+    {# Start Tags wrapper - this stays even if content block is overridden #}
+    <div class="ng-tags-app">
+        {% include '@NetgenTags/admin/netgen_admin_ui/header.html.twig' %}
+
+        <div class="ng-tags-container">
+            {#<div class="tags-sidebar tags-sidebar-resizable">
+                <div class="main-menu">
+                    {% include '@NetgenTags/admin/main_menu.html.twig' %}
+                </div>
+            </div> #}
+            <div class="tags-content ng-ui-content">
+                <div class="path">
+                    {% include '@NetgenTags/admin/path.html.twig' %}
+                </div>
+                {# Content will go here from child templates #}
+{% endblock %}
+
+{% block post_content %}
+                {# Close tags structure #}
+            </div>
+        </div>
+    </div>
+    {{ parent() }}
+{% endblock %}
+
