@@ -2,6 +2,7 @@
 
 namespace Netgen\TagsBundle\Tests\API\Repository\SetupFactory;
 
+use Doctrine\DBAL\Connection;
 use eZ\Publish\API\Repository\Tests\SetupFactory\Legacy as BaseLegacy;
 use eZ\Publish\Core\Base\ServiceContainer;
 use Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase;
@@ -16,6 +17,8 @@ use Netgen\TagsBundle\Core\Repository\TagsService;
  */
 class Legacy extends BaseLegacy
 {
+    private const EXTRA_LANGUAGES_STATE = ['name' => 'exp-extra-languages', 'value' => 'enabled'];
+
     /**
      * Initial data for eztags field type.
      *
@@ -85,12 +88,16 @@ class Legacy extends BaseLegacy
         $languageHandler = $this->getServiceContainer()->get('ezpublish.spi.persistence.legacy.language.handler');
         $languageMaskGenerator = $this->getServiceContainer()->get('ezpublish.persistence.legacy.language.mask_generator');
 
+        /** @var \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\ExtraLanguages $extraLanguages */
+        $extraLanguages = $this->getServiceContainer()->get('eztags.test.extra_languages');
+
         $tagsHandler = new Handler(
             new ExceptionConversion(
                 new DoctrineDatabase(
                     $this->getDatabaseHandler(),
                     $languageHandler,
-                    $languageMaskGenerator
+                    $languageMaskGenerator,
+                    $extraLanguages
                 )
             ),
             new Mapper(
@@ -104,6 +111,40 @@ class Legacy extends BaseLegacy
             $tagsHandler,
             $languageHandler
         );
+    }
+
+    /**
+     * Switches languages without a bit on, as Exponential does. Nothing may have asked for languages before.
+     *
+     * @param array<string, int> $languages ids by code
+     */
+    public function enableExtraLanguages(array $languages): void
+    {
+        $connection = $this->getDatabaseConnection();
+        // Up to kernel 7.5.45 only Exponential makes this table
+        if ($connection->getSchemaManager()->tablesExist(['exp_language'])) {
+            foreach ($languages as $languageCode => $id) {
+                $connection->insert('exp_language', ['id' => $id, 'locale' => $languageCode, 'name' => $languageCode]);
+            }
+        }
+
+        $connection->insert('ezsite_data', self::EXTRA_LANGUAGES_STATE);
+    }
+
+    public function disableExtraLanguages(): void
+    {
+        $connection = $this->getDatabaseConnection();
+        if ($connection->getSchemaManager()->tablesExist(['exp_language'])) {
+            $connection->executeStatement('DELETE FROM exp_language');
+        }
+
+        $connection->delete('ezsite_data', self::EXTRA_LANGUAGES_STATE);
+    }
+
+    public function getDatabaseConnection(): Connection
+    {
+        /* @var \Doctrine\DBAL\Connection $connection */
+        return $this->getServiceContainer()->get('ezpublish.persistence.connection');
     }
 
     /**

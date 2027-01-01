@@ -25,7 +25,11 @@ class DoctrineDatabaseTest extends TestCase
      */
     public function setUp(): void
     {
-        parent::setUp();
+        // The tables of the tags are enough, and the kernel can create its own only once in MySQL and PostgreSQL
+        $this->getDatabaseHandler();
+        if ($this->db === 'postgresql') {
+            $this->db = 'pgsql';
+        }
 
         $handler = $this->getDatabaseHandler();
 
@@ -41,19 +45,25 @@ class DoctrineDatabaseTest extends TestCase
         $this->tagsGateway = $this->getTagsGateway();
     }
 
+    protected function tearDown(): void
+    {
+        // PostgreSQL allows 100 connections at once, and there are more tests than that
+        $this->getDatabaseConnection()->close();
+
+        parent::tearDown();
+    }
+
     /**
      * Reset DB sequences.
      */
     public function resetSequences()
     {
-        parent::resetSequences();
-
         switch ($this->db) {
             case 'pgsql':
                 // Update PostgreSQL sequences
                 $handler = $this->getDatabaseHandler();
 
-                $queries = array_filter(preg_split('(;\\s*$)m', file_get_contents(__DIR__ . '/../../../../../schema/_fixtures/setval.pgsql.sql')));
+                $queries = array_filter(preg_split('(;\\s*$)m', file_get_contents(__DIR__ . '/../../../../../_fixtures/schema/setval.pgsql.sql')));
                 foreach ($queries as $query) {
                     $handler->exec($query);
                 }
@@ -68,16 +78,16 @@ class DoctrineDatabaseTest extends TestCase
     public static function getLoadTagValues()
     {
         return [
-            ['id', '40'],
-            ['parent_id', '7'],
-            ['main_tag_id', '0'],
+            ['id', 40],
+            ['parent_id', 7],
+            ['main_tag_id', 0],
             ['keyword', 'eztags'],
-            ['depth', '3'],
+            ['depth', 3],
             ['path_string', '/8/7/40/'],
-            ['modified', '1308153110'],
+            ['modified', 1308153110],
             ['remote_id', '182be0c5cdcd5072bb1864cdee4d3d6e'],
-            ['main_language_id', '8'],
-            ['language_mask', '8'],
+            ['main_language_id', 8],
+            ['language_mask', 8],
         ];
     }
 
@@ -87,16 +97,16 @@ class DoctrineDatabaseTest extends TestCase
     public static function getLoadFullTagValues()
     {
         return [
-            ['eztags_id', '40'],
-            ['eztags_parent_id', '7'],
-            ['eztags_main_tag_id', '0'],
+            ['eztags_id', 40],
+            ['eztags_parent_id', 7],
+            ['eztags_main_tag_id', 0],
             ['eztags_keyword', 'eztags'],
-            ['eztags_depth', '3'],
+            ['eztags_depth', 3],
             ['eztags_path_string', '/8/7/40/'],
-            ['eztags_modified', '1308153110'],
+            ['eztags_modified', 1308153110],
             ['eztags_remote_id', '182be0c5cdcd5072bb1864cdee4d3d6e'],
-            ['eztags_main_language_id', '8'],
-            ['eztags_language_mask', '8'],
+            ['eztags_main_language_id', 8],
+            ['eztags_language_mask', 8],
             ['eztags_keyword_keyword', 'eztags'],
             ['eztags_keyword_locale', 'eng-GB'],
         ];
@@ -113,6 +123,7 @@ class DoctrineDatabaseTest extends TestCase
     public function testGetBasicTagData($field, $value)
     {
         $data = $this->tagsGateway->getBasicTagData(40);
+        $data = $this->convertNumericsToIntegers($data);
 
         self::assertSame(
             $value,
@@ -141,6 +152,7 @@ class DoctrineDatabaseTest extends TestCase
     public function testGetBasicTagDataByRemoteId($field, $value)
     {
         $data = $this->tagsGateway->getBasicTagDataByRemoteId('182be0c5cdcd5072bb1864cdee4d3d6e');
+        $data = $this->convertNumericsToIntegers($data);
 
         self::assertSame(
             $value,
@@ -170,10 +182,11 @@ class DoctrineDatabaseTest extends TestCase
     public function testGetFullTagData($field, $value)
     {
         $data = $this->tagsGateway->getFullTagData(40);
+        $row = $this->convertNumericsToIntegers($data[0]);
 
         self::assertSame(
             $value,
-            $data[0][$field],
+            $row[$field],
             "Value in property {$field} not as expected."
         );
     }
@@ -199,10 +212,11 @@ class DoctrineDatabaseTest extends TestCase
     public function testGetFullTagDataWithoutAlwaysAvailable($field, $value)
     {
         $data = $this->tagsGateway->getFullTagData(40, ['eng-GB'], false);
+        $row = $this->convertNumericsToIntegers($data[0]);
 
         self::assertSame(
             $value,
-            $data[0][$field],
+            $row[$field],
             "Value in property {$field} not as expected."
         );
     }
@@ -228,10 +242,11 @@ class DoctrineDatabaseTest extends TestCase
     public function testGetFullTagDataByRemoteId($field, $value)
     {
         $data = $this->tagsGateway->getFullTagDataByRemoteId('182be0c5cdcd5072bb1864cdee4d3d6e');
+        $row = $this->convertNumericsToIntegers($data[0]);
 
         self::assertSame(
             $value,
-            $data[0][$field],
+            $row[$field],
             "Value in property {$field} not as expected."
         );
     }
@@ -257,10 +272,11 @@ class DoctrineDatabaseTest extends TestCase
     public function testGetFullTagDataByRemoteIdWithoutAlwaysAvailable($field, $value)
     {
         $data = $this->tagsGateway->getFullTagDataByRemoteId('182be0c5cdcd5072bb1864cdee4d3d6e', ['eng-GB'], false);
+        $row = $this->convertNumericsToIntegers($data[0]);
 
         self::assertSame(
             $value,
-            $data[0][$field],
+            $row[$field],
             "Value in property {$field} not as expected."
         );
     }
@@ -286,10 +302,11 @@ class DoctrineDatabaseTest extends TestCase
     public function testGetFullTagDataByKeywordIdAndParentId($field, $value)
     {
         $data = $this->tagsGateway->getFullTagDataByKeywordAndParentId('eztags', 7);
+        $row = $this->convertNumericsToIntegers($data[0]);
 
         self::assertSame(
             $value,
-            $data[0][$field],
+            $row[$field],
             "Value in property {$field} not as expected."
         );
     }
@@ -315,10 +332,11 @@ class DoctrineDatabaseTest extends TestCase
     public function testGetFullTagDataByKeywordIdAndParentIdWithoutAlwaysAvailable($field, $value)
     {
         $data = $this->tagsGateway->getFullTagDataByKeywordAndParentId('eztags', 7, ['eng-GB'], false);
+        $row = $this->convertNumericsToIntegers($data[0]);
 
         self::assertSame(
             $value,
-            $data[0][$field],
+            $row[$field],
             "Value in property {$field} not as expected."
         );
     }
@@ -342,12 +360,12 @@ class DoctrineDatabaseTest extends TestCase
         $data = $this->tagsGateway->getChildren(16);
 
         self::assertCount(6, $data);
-        self::assertSame('20', $data[0]['eztags_id']);
-        self::assertSame('15', $data[1]['eztags_id']);
-        self::assertSame('72', $data[2]['eztags_id']);
-        self::assertSame('71', $data[3]['eztags_id']);
-        self::assertSame('18', $data[4]['eztags_id']);
-        self::assertSame('19', $data[5]['eztags_id']);
+        self::assertSame(20, (int) $data[0]['eztags_id']);
+        self::assertSame(15, (int) $data[1]['eztags_id']);
+        self::assertSame(72, (int) $data[2]['eztags_id']);
+        self::assertSame(71, (int) $data[3]['eztags_id']);
+        self::assertSame(18, (int) $data[4]['eztags_id']);
+        self::assertSame(19, (int) $data[5]['eztags_id']);
     }
 
     /**
@@ -370,12 +388,12 @@ class DoctrineDatabaseTest extends TestCase
         $data = $this->tagsGateway->getChildren(16, 0, -1, ['eng-GB'], false);
 
         self::assertCount(6, $data);
-        self::assertSame('20', $data[0]['eztags_id']);
-        self::assertSame('15', $data[1]['eztags_id']);
-        self::assertSame('72', $data[2]['eztags_id']);
-        self::assertSame('71', $data[3]['eztags_id']);
-        self::assertSame('18', $data[4]['eztags_id']);
-        self::assertSame('19', $data[5]['eztags_id']);
+        self::assertSame(20, (int) $data[0]['eztags_id']);
+        self::assertSame(15, (int) $data[1]['eztags_id']);
+        self::assertSame(72, (int) $data[2]['eztags_id']);
+        self::assertSame(71, (int) $data[3]['eztags_id']);
+        self::assertSame(18, (int) $data[4]['eztags_id']);
+        self::assertSame(19, (int) $data[5]['eztags_id']);
     }
 
     /**
@@ -491,8 +509,8 @@ class DoctrineDatabaseTest extends TestCase
         $data = $this->tagsGateway->getSynonyms(16);
 
         self::assertCount(2, $data);
-        self::assertSame('95', $data[0]['eztags_id']);
-        self::assertSame('96', $data[1]['eztags_id']);
+        self::assertSame(95, (int) $data[0]['eztags_id']);
+        self::assertSame(96, (int) $data[1]['eztags_id']);
     }
 
     /**
@@ -515,8 +533,8 @@ class DoctrineDatabaseTest extends TestCase
         $data = $this->tagsGateway->getSynonyms(16, 0, -1, ['eng-GB'], false);
 
         self::assertCount(2, $data);
-        self::assertSame('95', $data[0]['eztags_id']);
-        self::assertSame('96', $data[1]['eztags_id']);
+        self::assertSame(95, (int) $data[0]['eztags_id']);
+        self::assertSame(96, (int) $data[1]['eztags_id']);
     }
 
     /**
@@ -764,6 +782,7 @@ class DoctrineDatabaseTest extends TestCase
                 ->select('id', 'keyword_id', 'objectattribute_id', 'objectattribute_version', 'object_id')
                 ->from('eztags_attribute_link')
                 ->where($query->expr->in('id', [1284, 1285, 1286, 1287]))
+                ->orderBy('id')
         );
     }
 
@@ -799,6 +818,7 @@ class DoctrineDatabaseTest extends TestCase
                 ->select('id', 'parent_id', 'depth', 'path_string')
                 ->from('eztags')
                 ->where($query->expr->in('id', [7, 13, 14, 27, 40, 53, 54, 55]))
+                ->orderBy('id')
         );
     }
 
@@ -848,5 +868,21 @@ class DoctrineDatabaseTest extends TestCase
             $languageHandlerMock,
             new MaskGenerator($languageHandlerMock)
         );
+    }
+
+    /**
+     * PostgreSQL gives whole numbers, the other databases give strings.
+     *
+     * @return array
+     */
+    private function convertNumericsToIntegers(array $data)
+    {
+        foreach ($data as $key => $value) {
+            if (is_numeric($value)) {
+                $data[$key] = (int) $value;
+            }
+        }
+
+        return $data;
     }
 }
