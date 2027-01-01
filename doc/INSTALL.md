@@ -4,7 +4,8 @@ Netgen Tags Bundle installation instructions
 Requirements
 ------------
 
-* Ibexa DXP 5.0+
+* Exponential Platform 6
+* PHP 8.4 or later
 
 Installation steps
 ------------------
@@ -14,7 +15,7 @@ Installation steps
 Run the following from your website root folder to install Netgen Tags Bundle:
 
 ```
-$ composer require netgen/tagsbundle
+$ composer require se7enxweb/tagsbundle
 ```
 
 ### Add routing configuration
@@ -28,16 +29,18 @@ netgen_tags:
 
 ### Import database tables
 
-Netgen Tags Bundle uses custom database tables to store the tags. Use the following command to add the tables to your Ibexa database:
+Netgen Tags Bundle uses custom database tables to store the tags. A new
+project gets them with `php bin/console exponential:install`. In a project that exists already, use the following command.
+It creates the tables that are missing, and changes no others:
 
 ```
-$ mysql -u<user> -p<password> -h<host> <db_name> < vendor/netgen/tagsbundle/bundle/Resources/sql/mysql/schema.sql
+$ php bin/console ibexa:doctrine:migrations:migrate
 ```
 
-PostgreSQL variant of the above schema file is also available at `vendor/netgen/tagsbundle/bundle/Resources/sql/postgresql/schema.sql`
+On MySQL and MariaDB, add `--no-all-or-nothing` if the project has `all_or_nothing` set.
 
-Note: Netgen Tags supports Ibexa schema builder, making it possible to automatically install its database tables when installing
-clean/demo data of Ibexa. In that case, there's no need to install the tables manually.
+Without that command, import the file of your database: `vendor/se7enxweb/tagsbundle/bundle/Resources/sql/mysql/schema.sql`
+or `vendor/se7enxweb/tagsbundle/bundle/Resources/sql/postgresql/schema.sql`
 
 ### Update Anonymous Role permissions
 

@@ -39,6 +39,20 @@ License and installation instructions
 
 [Changelogs](doc/changelogs/)
 
+Database tables and updates
+---------------------------
+
+A new project gets the tables of the tags with `php bin/console exponential:install`. In a project that exists already,
+this command creates the tables that are missing, and changes no others:
+
+    $ php bin/console ibexa:doctrine:migrations:migrate
+
+On MySQL and MariaDB, add `--no-all-or-nothing` if the project has `all_or_nothing` set.
+
+Update the bundle and the core together. A core after 6.0.0.8 needs version 7.0.1 of this bundle or later:
+
+    $ composer update se7enxweb/tagsbundle se7enxweb/exponential-platform-dxp-core --with-dependencies
+
 Unit tests
 ----------
 

@@ -1,6 +1,17 @@
 Netgen Tags Bundle upgrade instructions
 =======================================
 
+Upgrade from 7.0.0 to 7.0.1
+---------------------------
+
+* Update the bundle and the core together. A core after 6.0.0.8 needs version 7.0.1 of this bundle or later:
+  `composer update se7enxweb/tagsbundle se7enxweb/exponential-platform-dxp-core --with-dependencies`
+* Then run `php bin/console ibexa:doctrine:migrations:migrate`. It creates the tables of the tags that are missing, and
+  changes no others. On MySQL and MariaDB, add `--no-all-or-nothing` if the project has `all_or_nothing` set
+* Tags can be stored on MongoDB. The address of the database decides where they are stored
+* Tags can have keywords in languages beyond the 62 of the language mask. Such a language is never the main one of a tag.
+  With core 6.0.0.8 these tags can be read, and saving them is refused. Saving needs a later core
+
 Language columns of the tag tables
 ----------------------------------
 
