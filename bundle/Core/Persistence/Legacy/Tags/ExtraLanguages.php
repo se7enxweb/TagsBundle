@@ -1,0 +1,103 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Netgen\TagsBundle\Core\Persistence\Legacy\Tags;
+
+use Ibexa\Contracts\Core\Persistence\Content\Language\Handler as LanguageHandler;
+use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
+use Ibexa\Core\Persistence\Legacy\Content\Language\ExtraLanguage\LanguageSet;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExtraLanguagesGuard;
+
+use function array_column;
+use function array_unique;
+use function array_values;
+use function count;
+use function sprintf;
+
+/**
+ * The content languages beyond the 62 that have a bit in a language mask, and what a tag has in them.
+ *
+ * Such a language is in no mask. A keyword in it is in eztags_keyword all the same, with its code in "locale" and with
+ * language id 0, and counts when it is published. The main language of a tag always has a bit.
+ *
+ * Without such languages, and with a core that does not know them, nothing is asked and every list is empty.
+ */
+final class ExtraLanguages
+{
+    /** The language id of a keyword in such a language. */
+    public const int KEYWORD_LANGUAGE_ID = 0;
+
+    public function __construct(
+        private LanguageHandler $languageHandler,
+        private ?ExtraLanguagesGuard $guard = null,
+    ) {}
+
+    public function isEnabled(): bool
+    {
+        return $this->guard !== null && $this->guard->hasExtraLanguages();
+    }
+
+    public function isExtra(string $languageCode): bool
+    {
+        return $this->isEnabled()
+            && LanguageSet::isExtraId($this->languageHandler->loadByLanguageCode($languageCode)->id);
+    }
+
+    /**
+     * @throws \Ibexa\Core\Base\Exceptions\InvalidArgumentException If the language has no bit
+     */
+    public function requireMainLanguage(string $languageCode): void
+    {
+        if ($this->isExtra($languageCode)) {
+            throw new InvalidArgumentException(
+                'mainLanguageCode',
+                sprintf(
+                    '%s cannot be the main language of the tag: only the first 62 languages of a website can. Choose another main language and add %1$s as a translation',
+                    $languageCode,
+                ),
+            );
+        }
+    }
+
+    /**
+     * The language id of a keyword, with the bit for "always available" if the tag is and this is its main language.
+     */
+    public function getKeywordLanguageId(string $languageCode, bool $isAlwaysAvailable): int
+    {
+        return $this->isExtra($languageCode)
+            ? self::KEYWORD_LANGUAGE_ID
+            : $this->languageHandler->loadByLanguageCode($languageCode)->id + (int) $isAlwaysAvailable;
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $keywords published ones with language id 0, with keyword_id and locale
+     *
+     * @return array<int, array<string, int>> ids of the languages by tag id and language code
+     */
+    public function groupByTag(array $keywords): array
+    {
+        if (count($keywords) === 0) {
+            return [];
+        }
+
+        $languages = $this->languageHandler->loadListByLanguageCodes(
+            array_values(array_unique(array_column($keywords, 'locale'))),
+        );
+        $extraIds = [];
+        foreach ($languages as $language) {
+            if (LanguageSet::isExtraId($language->id)) {
+                $extraIds[$language->languageCode] = $language->id;
+            }
+        }
+
+        $languageIds = [];
+        foreach ($keywords as $keyword) {
+            if (isset($extraIds[$keyword['locale']])) {
+                $languageIds[(int) $keyword['keyword_id']][$keyword['locale']] = $extraIds[$keyword['locale']];
+            }
+        }
+
+        return $languageIds;
+    }
+}

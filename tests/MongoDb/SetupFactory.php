@@ -35,6 +35,22 @@ class SetupFactory extends Legacy
         $importer->import($this->getInitialTagsDataFixture());
     }
 
+    public function enableExtraLanguages(array $languages): void
+    {
+        foreach ($languages as $languageCode => $id) {
+            $this->getService(Storage::class)->insert('exp_language', ['id' => $id, 'locale' => $languageCode, 'name' => $languageCode]);
+        }
+
+        // By its own name: Exponential writes the state there
+        $this->getService(Connection::class)->insertMany('ezsite_data', [self::EXTRA_LANGUAGES_STATE]);
+    }
+
+    public function disableExtraLanguages(): void
+    {
+        $this->getService(Storage::class)->delete('exp_language', ['id' => ['not' => 0]]);
+        $this->getService(Connection::class)->delete('ezsite_data', self::EXTRA_LANGUAGES_STATE);
+    }
+
     protected function initializeSchema(): void
     {
         if (self::$schemaInitialized) {

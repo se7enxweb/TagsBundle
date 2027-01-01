@@ -32,6 +32,7 @@ use function array_filter;
 use function class_exists;
 use function file_get_contents;
 use function preg_split;
+use function trim;
 
 /**
  * A Test Factory is used to setup the infrastructure for a tests, based on a
@@ -39,6 +40,8 @@ use function preg_split;
  */
 class Legacy extends BaseLegacy
 {
+    protected const array EXTRA_LANGUAGES_STATE = ['name' => 'exp-extra-languages', 'value' => 'enabled'];
+
     /**
      * Initial data for eztags field type.
      */
@@ -76,6 +79,26 @@ class Legacy extends BaseLegacy
         );
     }
 
+    /**
+     * Switches languages without a bit on, as Exponential does. Nothing may have asked for languages before.
+     *
+     * @param array<string, int> $languages ids by code
+     */
+    public function enableExtraLanguages(array $languages): void
+    {
+        foreach ($languages as $languageCode => $id) {
+            $this->getDatabaseConnection()->insert('exp_language', ['id' => $id, 'locale' => $languageCode, 'name' => $languageCode]);
+        }
+
+        $this->getDatabaseConnection()->insert('ibexa_site_data', self::EXTRA_LANGUAGES_STATE);
+    }
+
+    public function disableExtraLanguages(): void
+    {
+        $this->getDatabaseConnection()->executeStatement('DELETE FROM exp_language');
+        $this->getDatabaseConnection()->delete('ibexa_site_data', self::EXTRA_LANGUAGES_STATE);
+    }
+
     public function insertData(): void
     {
         parent::insertData();
@@ -90,7 +113,10 @@ class Legacy extends BaseLegacy
 
     protected function createTagsGateway(LanguageHandler $languageHandler, MaskGenerator $languageMaskGenerator): Gateway
     {
-        return new DoctrineDatabase($this->getDatabaseConnection(), $languageHandler, $languageMaskGenerator);
+        /** @var \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\ExtraLanguages $extraLanguages */
+        $extraLanguages = $this->getServiceContainer()->get('netgen_tags.test.extra_languages');
+
+        return new DoctrineDatabase($this->getDatabaseConnection(), $languageHandler, $languageMaskGenerator, $extraLanguages);
     }
 
     protected function externalBuildContainer(ContainerBuilder $containerBuilder): void
@@ -137,7 +163,7 @@ class Legacy extends BaseLegacy
             return;
         }
 
-        foreach ($queries as $query) {
+        foreach (array_filter($queries, static fn (string $query): bool => trim($query) !== '') as $query) {
             $this->getDatabaseConnection()->executeStatement($query);
         }
     }
@@ -175,7 +201,7 @@ class Legacy extends BaseLegacy
             return [];
         }
 
-        return array_filter($queries, static fn (?string $query): bool => $query !== null && $query !== '');
+        return array_filter($queries, static fn (string $query): bool => trim($query) !== '');
     }
 
     private function getDatabaseConnection(): Connection

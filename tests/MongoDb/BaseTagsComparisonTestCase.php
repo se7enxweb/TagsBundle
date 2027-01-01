@@ -39,7 +39,7 @@ abstract class BaseTagsComparisonTestCase extends BaseGatewayComparisonTestCase
     {
         parent::setUp();
 
-        $this->tagsLanguageHandler = (new LanguageHandlerMock())($this);
+        $this->tagsLanguageHandler = (new LanguageHandlerMock($this->getExtraLanguages()))($this);
         $this->storage = $this->fillTagCollections();
     }
 
@@ -61,11 +61,29 @@ abstract class BaseTagsComparisonTestCase extends BaseGatewayComparisonTestCase
 
         $this->insertDatabaseFixture(self::FIXTURES . 'tags_tree.php');
         // The importer empties the tables of each file first, so the second one is added row by row
-        foreach (require self::FIXTURES . 'tags_of_all_kinds.php' as $table => $rows) {
-            foreach ($rows as $row) {
-                $connection->insert($table, $row);
+        foreach ($this->getFixtureFiles() as $file) {
+            foreach (require self::FIXTURES . $file as $table => $rows) {
+                foreach ($rows as $row) {
+                    $connection->insert($table, $row);
+                }
             }
         }
+    }
+
+    /**
+     * @return string[]
+     */
+    protected function getFixtureFiles(): array
+    {
+        return ['tags_of_all_kinds.php'];
+    }
+
+    /**
+     * @return array<string, int> ids by code of languages that have no bit
+     */
+    protected function getExtraLanguages(): array
+    {
+        return [];
     }
 
     private function fillTagCollections(): Storage

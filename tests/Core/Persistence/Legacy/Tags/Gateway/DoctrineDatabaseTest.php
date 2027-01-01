@@ -59,7 +59,7 @@ final class DoctrineDatabaseTest extends TestCase
         // Update PostgreSQL sequences
         $dbConnection = $this->getDatabaseConnection();
 
-        $queries = preg_split('(;\s*$)m', (string) file_get_contents(__DIR__ . '/../../../../../schema/_fixtures/setval.postgresql.sql'));
+        $queries = preg_split('(;\s*$)m', (string) file_get_contents(__DIR__ . '/../../../../../_fixtures/schema/setval.postgresql.sql'));
 
         if (!is_array($queries)) {
             return;
@@ -758,7 +758,8 @@ final class DoctrineDatabaseTest extends TestCase
                 ->select('id', 'keyword_id', 'objectattribute_id', 'objectattribute_version', 'object_id')
                 ->from('eztags_attribute_link')
                 ->where($query->expr()->in('id', [':id']))
-                ->setParameter('id', [1284, 1285, 1286, 1287], ArrayParameterType::INTEGER),
+                ->setParameter('id', [1284, 1285, 1286, 1287], ArrayParameterType::INTEGER)
+                ->orderBy('id'),
         );
     }
 
@@ -794,7 +795,8 @@ final class DoctrineDatabaseTest extends TestCase
                 ->select('id', 'parent_id', 'depth', 'path_string')
                 ->from('eztags')
                 ->where($query->expr()->in('id', [':id']))
-                ->setParameter('id', [7, 13, 14, 27, 40, 53, 54, 55], ArrayParameterType::INTEGER),
+                ->setParameter('id', [7, 13, 14, 27, 40, 53, 54, 55], ArrayParameterType::INTEGER)
+                ->orderBy('id'),
         );
     }
 

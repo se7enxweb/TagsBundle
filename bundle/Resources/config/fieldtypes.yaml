@@ -13,6 +13,7 @@ services:
         arguments:
             - "@netgen_tags.field_type.eztags.storage_gateway"
             - "@netgen_tags.api.service.tags"
+            - "@netgen_tags.extra_languages"
         tags:
             - { name: ibexa.field_type.storage.external.handler, alias: eztags }
 

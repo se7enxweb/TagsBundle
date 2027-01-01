@@ -10,6 +10,7 @@ use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
 use Netgen\TagsBundle\Core\FieldType\Tags\TagsStorage\Gateway;
 use Netgen\TagsBundle\Core\Persistence\Legacy\MongoDb\TagCollections;
+use Netgen\TagsBundle\Core\Persistence\Legacy\Tags\ExtraLanguages;
 
 use function array_column;
 use function array_keys;
@@ -24,6 +25,7 @@ final class MongoDbStorage extends Gateway
     public function __construct(
         private Storage $storage,
         private LanguageHandler $languageHandler,
+        private ?ExtraLanguages $extraLanguages = null,
     ) {}
 
     public function storeFieldData(VersionInfo $versionInfo, Field $field): void
@@ -91,11 +93,17 @@ final class MongoDbStorage extends Gateway
         $tagIds = array_values(array_unique(array_column($links, 'keyword_id')));
         $tags = array_column($this->storage->find(TagCollections::TAGS, ['id' => ['ids' => $tagIds]]), null, 'id');
 
+        $filter = ['keyword_id' => ['ids' => $tagIds]];
+        if ($this->extraLanguages?->isEnabled() === true) {
+            // A keyword in such a language counts when it is published
+            $filter['or'] = [['language_id' => ['not' => ExtraLanguages::KEYWORD_LANGUAGE_ID]], ['status' => 1]];
+        }
+
         $keywords = [];
         $keywordRows = $this->storage->findColumns(
             TagCollections::KEYWORDS,
             ['keyword_id', 'keyword', 'locale'],
-            ['keyword_id' => ['ids' => $tagIds]],
+            $filter,
             ['keyword_id' => 1, 'locale' => 1],
         );
         foreach ($keywordRows as $row) {

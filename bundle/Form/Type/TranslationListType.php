@@ -8,12 +8,16 @@ use Generator;
 use Ibexa\Contracts\Core\Repository\LanguageService;
 use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
 use Netgen\TagsBundle\API\Repository\Values\Tags\Tag;
+use Netgen\TagsBundle\Core\Persistence\Legacy\Tags\ExtraLanguages;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\Form\FormView;
 use Symfony\Component\OptionsResolver\Options;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
+use function array_filter;
+use function array_values;
+use function in_array;
 use function iterator_to_array;
 
 final class TranslationListType extends AbstractType
@@ -21,6 +25,7 @@ final class TranslationListType extends AbstractType
     public function __construct(
         private LanguageService $languageService,
         private ConfigResolverInterface $configResolver,
+        private ?ExtraLanguages $extraLanguages = null,
     ) {}
 
     public function configureOptions(OptionsResolver $resolver): void
@@ -37,22 +42,28 @@ final class TranslationListType extends AbstractType
             })(),
         );
 
+        // The main language of a new tag always has a bit
+        $mainChoices = array_filter(
+            $choices,
+            fn (string $languageCode): bool => $this->extraLanguages?->isExtra($languageCode) !== true,
+        );
+
         $resolver
             ->setRequired('tag')
             ->setAllowedTypes('tag', [Tag::class, 'null'])
             ->setDefaults(
                 [
                     'tag' => null,
-                    'choices' => $choices,
+                    'choices' => static fn (Options $options): array => $options['tag'] instanceof Tag ? $choices : $mainChoices,
                     'expanded' => true,
                     'multiple' => false,
                     'label' => false,
-                    'data' => static function (Options $options) use ($languages): ?string {
+                    'data' => static function (Options $options) use ($languages, $mainChoices): ?string {
                         if ($options['tag'] instanceof Tag) {
                             return $options['tag']->mainLanguageCode;
                         }
 
-                        return $languages[0] ?? null;
+                        return in_array($languages[0] ?? null, $mainChoices, true) ? $languages[0] : (array_values($mainChoices)[0] ?? null);
                     },
                     'preferred_choices' => static function (Options $options): array {
                         if ($options['tag'] instanceof Tag) {

@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Netgen\TagsBundle\Tests\Core\Installer;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Driver\Exception as DriverException;
 use Doctrine\DBAL\DriverManager;
-use Doctrine\DBAL\Schema\AbstractSchemaManager;
+use Doctrine\DBAL\Exception\TableNotFoundException;
+use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Schema\Column;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\DBAL\Schema\Table;
@@ -104,6 +106,21 @@ final class CreateTagsTablesMigrationTest extends TestCase
         yield 'without eztags_keyword' => [['eztags', 'eztags_attribute_link']];
 
         yield 'without eztags' => [['eztags_attribute_link', 'eztags_keyword']];
+    }
+
+    /**
+     * A project can hide tables from Doctrine. They exist all the same, and creating them again would stop every run.
+     */
+    public function testSchemaFilterOfTheProjectHidesNoTable(): void
+    {
+        $connection = $this->connect(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $connection->getConfiguration()->setSchemaAssetsFilter(static fn (): bool => false);
+
+        foreach ($this->getStatements($connection) as $sql) {
+            $connection->executeStatement($sql);
+        }
+
+        self::assertSame([], $this->getStatements($connection));
     }
 
     public function testStopsBeforeTheUpdateOfTagsWithoutLanguages(): void
@@ -210,8 +227,16 @@ final class CreateTagsTablesMigrationTest extends TestCase
     private function connectWithoutServer(array $parameters): Connection
     {
         $connection = self::createStub(Connection::class);
-        $connection->method('getDatabasePlatform')->willReturn($this->connect($parameters)->getDatabasePlatform());
-        $connection->method('createSchemaManager')->willReturn(self::createStub(AbstractSchemaManager::class));
+        $platform = $this->connect($parameters)->getDatabasePlatform();
+        $connection->method('getDatabasePlatform')->willReturn($platform);
+
+        if ($platform instanceof PostgreSQLPlatform) {
+            $connection->method('fetchOne')->willReturn(null);
+        } else {
+            $connection->method('fetchOne')->willThrowException(
+                new TableNotFoundException(self::createStub(DriverException::class), null),
+            );
+        }
 
         return $connection;
     }

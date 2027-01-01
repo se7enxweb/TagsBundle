@@ -9,6 +9,7 @@ use Ibexa\Core\Base\Exceptions\NotFoundException;
 use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator as LanguageMaskGenerator;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
 use Netgen\TagsBundle\Core\Persistence\Legacy\MongoDb\TagCollections;
+use Netgen\TagsBundle\Core\Persistence\Legacy\Tags\ExtraLanguages;
 use Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway;
 use Netgen\TagsBundle\SPI\Persistence\Tags\CreateStruct;
 use Netgen\TagsBundle\SPI\Persistence\Tags\SynonymCreateStruct;
@@ -17,6 +18,8 @@ use Netgen\TagsBundle\SPI\Persistence\Tags\UpdateStruct;
 use function array_column;
 use function array_filter;
 use function array_keys;
+use function array_map;
+use function array_merge;
 use function array_pop;
 use function array_slice;
 use function array_values;
@@ -47,21 +50,26 @@ final class MongoDb extends Gateway
 
     private const int PUBLISHED = 1;
 
+    private ExtraLanguages $extraLanguages;
+
     public function __construct(
         private Storage $storage,
         private LanguageHandler $languageHandler,
         private LanguageMaskGenerator $languageMaskGenerator,
-    ) {}
+        ?ExtraLanguages $extraLanguages = null,
+    ) {
+        $this->extraLanguages = $extraLanguages ?? new ExtraLanguages($languageHandler);
+    }
 
     public function getBasicTagData(int $tagId): array
     {
-        return $this->storage->findOne(TagCollections::TAGS, ['id' => $tagId])
+        return $this->loadTag(['id' => $tagId])
             ?? throw new NotFoundException('tag', $tagId);
     }
 
     public function getBasicTagDataByRemoteId(string $remoteId): array
     {
-        return $this->storage->findOne(TagCollections::TAGS, ['remote_id' => $remoteId])
+        return $this->loadTag(['remote_id' => $remoteId])
             ?? throw new NotFoundException('tag', $remoteId);
     }
 
@@ -162,6 +170,8 @@ final class MongoDb extends Gateway
 
     public function create(CreateStruct $createStruct, ?array $parentTag = null): int
     {
+        $this->extraLanguages->requireMainLanguage($createStruct->mainLanguageCode);
+
         $tagId = $this->storage->getNextId(TagCollections::TAGS);
 
         $this->insertTag(
@@ -180,6 +190,8 @@ final class MongoDb extends Gateway
 
     public function update(UpdateStruct $updateStruct, int $tagId): void
     {
+        $this->extraLanguages->requireMainLanguage($updateStruct->mainLanguageCode ?? '');
+
         $keywords = $updateStruct->keywords ?? [];
         $mainLanguageCode = $updateStruct->mainLanguageCode ?? '';
         $alwaysAvailable = $updateStruct->alwaysAvailable ?? true;
@@ -195,14 +207,14 @@ final class MongoDb extends Gateway
             ],
         );
 
-        // Exponential stores keywords in further languages with language id 0. The new data does not name them, so they stay
+        // The new data names the published keywords in extra languages. Others of language id 0 are not ours to remove
         $this->storage->delete(
             TagCollections::KEYWORDS,
             [
                 'keyword_id' => $tagId,
                 'or' => [
-                    ['language_id' => ['not' => 0]],
-                    ['locale' => ['in' => array_keys($keywords)]],
+                    ['language_id' => ['not' => ExtraLanguages::KEYWORD_LANGUAGE_ID]],
+                    ['locale' => ['in' => array_keys($keywords + $this->findExtraLanguages($tagId))]],
                 ],
             ],
         );
@@ -211,6 +223,8 @@ final class MongoDb extends Gateway
 
     public function createSynonym(SynonymCreateStruct $createStruct, array $tag): int
     {
+        $this->extraLanguages->requireMainLanguage($createStruct->mainLanguageCode);
+
         $synonymId = $this->storage->getNextId(TagCollections::TAGS);
 
         $this->insertTag(
@@ -341,6 +355,51 @@ final class MongoDb extends Gateway
     }
 
     /**
+     * @param array<string, mixed> $filter
+     *
+     * @return array<string, mixed>|null
+     */
+    private function loadTag(array $filter): ?array
+    {
+        if (!$this->extraLanguages->isEnabled()) {
+            return $this->storage->findOne(TagCollections::TAGS, $filter);
+        }
+
+        return $this->storage->readAtOnce(function () use ($filter): ?array {
+            $tag = $this->storage->findOne(TagCollections::TAGS, $filter);
+
+            return $tag === null
+                ? null
+                : $this->addExtraLanguages([$tag], $this->findKeywords([$tag['id']]))[0];
+        });
+    }
+
+    /**
+     * Adds the ids of the languages that the mask of a tag cannot name, as "extra_language_ids".
+     *
+     * @param array<int, array<string, mixed>> $tags
+     * @param array<int, array<int, array<string, mixed>>> $keywords published keywords by tag id
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function addExtraLanguages(array $tags, array $keywords): array
+    {
+        if (!$this->extraLanguages->isEnabled()) {
+            return $tags;
+        }
+
+        $languageIds = $this->extraLanguages->groupByTag(array_filter(
+            array_merge(...array_values($keywords)),
+            static fn (array $row): bool => $row['language_id'] === ExtraLanguages::KEYWORD_LANGUAGE_ID,
+        ));
+
+        return array_map(
+            static fn (array $tag): array => ['extra_language_ids' => array_values($languageIds[$tag['id']] ?? [])] + $tag,
+            $tags,
+        );
+    }
+
+    /**
      * Complete data of tags, one row for each keyword.
      *
      * @param string|null $keyword only rows with this keyword
@@ -447,6 +506,7 @@ final class MongoDb extends Gateway
     {
         $translations ??= [];
         $keywords = $this->findKeywords(array_column($tags, 'id'));
+        $tags = $this->addExtraLanguages($tags, $keywords);
 
         $rows = [];
         foreach ($tags as $tag) {
@@ -538,6 +598,22 @@ final class MongoDb extends Gateway
     }
 
     /**
+     * @return array<string, int> ids of the languages without a bit that the tag has a published keyword in, by code
+     */
+    private function findExtraLanguages(int $tagId): array
+    {
+        if (!$this->extraLanguages->isEnabled()) {
+            return [];
+        }
+
+        return $this->extraLanguages->groupByTag($this->storage->findColumns(
+            TagCollections::KEYWORDS,
+            ['keyword_id', 'locale'],
+            ['keyword_id' => $tagId, 'language_id' => ExtraLanguages::KEYWORD_LANGUAGE_ID, 'status' => self::PUBLISHED],
+        ))[$tagId] ?? [];
+    }
+
+    /**
      * @param array<string, mixed> $row
      */
     private function insertTag(CreateStruct|SynonymCreateStruct $createStruct, array $row): void
@@ -582,8 +658,10 @@ final class MongoDb extends Gateway
         foreach ($keywords as $languageCode => $keyword) {
             $rows[] = [
                 'keyword_id' => $tagId,
-                'language_id' => $this->languageHandler->loadByLanguageCode($languageCode)->id
-                    + (int) ($languageCode === $mainLanguageCode && $alwaysAvailable),
+                'language_id' => $this->extraLanguages->getKeywordLanguageId(
+                    $languageCode,
+                    $languageCode === $mainLanguageCode && $alwaysAvailable,
+                ),
                 'keyword' => $keyword,
                 'locale' => $languageCode,
                 'status' => self::PUBLISHED,
