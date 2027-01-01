@@ -38,9 +38,6 @@ jobs:
 
     env:
       COMPOSER_NO_INTERACTION: '1'
-      APP_ENV: prod
-      APP_DEBUG: '0'
-      DATABASE_URL: mysql://tags:tags@127.0.0.1:3306/testdb?serverVersion=8.4
 
     steps:
       - uses: actions/checkout@v6
@@ -82,6 +79,12 @@ jobs:
           done
           tail -4 config/bundles.php
           {
+              echo APP_ENV=prod
+              echo APP_DEBUG=0
+              echo "APP_SECRET=$(openssl rand -hex 16)"
+              echo 'DATABASE_URL="mysql://tags:tags@127.0.0.1:3306/testdb?serverVersion=8.4"'
+          } > .env.local
+          {
               echo 'netgen_tags:'
               echo '    resource: "@NetgenTagsBundle/Resources/config/routing.yaml"'
           } > config/routes/netgen_tags.yaml
@@ -107,7 +110,7 @@ jobs:
         run: |
           php -S 127.0.0.1:8000 -t public public/index.php > server.log 2>&1 &
           sleep 2
-          php ../bundle/.github/scripts/open_field.php http://127.0.0.1:8000 ../bundle/bundle/Resources/public/admin/js/fieldType/eztags.js || { tail -20 server.log var/log/*.log; exit 1; }
+          php ../bundle/.github/scripts/open_field.php http://127.0.0.1:8000 ../bundle/bundle/Resources/public/admin/js/fieldType/eztags.js || { tail -n 20 server.log var/log/*.log; exit 1; }
 
       - name: The bundle stands in for the original package
         if: ${{ !cancelled() }}
