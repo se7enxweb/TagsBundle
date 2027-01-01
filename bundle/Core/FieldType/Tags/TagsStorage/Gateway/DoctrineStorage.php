@@ -11,6 +11,7 @@ use eZ\Publish\SPI\Persistence\Content\Field;
 use eZ\Publish\SPI\Persistence\Content\Language\Handler as LanguageHandler;
 use eZ\Publish\SPI\Persistence\Content\VersionInfo;
 use Netgen\TagsBundle\Core\FieldType\Tags\TagsStorage\Gateway;
+use Netgen\TagsBundle\Core\Persistence\Legacy\Tags\ExtraLanguages;
 
 use function array_values;
 use function in_array;
@@ -31,8 +32,17 @@ final class DoctrineStorage extends Gateway
      */
     private $languageHandler;
 
-    public function __construct(Connection $connection, LanguageHandler $languageHandler)
-    {
+    /**
+     * @var \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\ExtraLanguages|null
+     */
+    private $extraLanguages;
+
+    public function __construct(
+        Connection $connection,
+        LanguageHandler $languageHandler,
+        ?ExtraLanguages $extraLanguages = null
+    ) {
+        $this->extraLanguages = $extraLanguages;
         $this->connection = $connection;
         $this->languageHandler = $languageHandler;
     }
@@ -136,6 +146,18 @@ final class DoctrineStorage extends Gateway
             ->setParameter(':objectattribute_id', $fieldId, Types::INTEGER)
             ->setParameter(':objectattribute_version', $versionNo, Types::INTEGER)
             ->orderBy('tal.priority', 'ASC');
+
+        if ($this->extraLanguages !== null && $this->extraLanguages->isEnabled()) {
+            // A keyword in such a language counts when it is published
+            $query->andWhere(
+                $query->expr()->orX(
+                    $query->expr()->neq('k.language_id', ':extra_language_id'),
+                    $query->expr()->eq('k.status', ':published')
+                )
+            )
+            ->setParameter(':extra_language_id', ExtraLanguages::KEYWORD_LANGUAGE_ID, Types::INTEGER)
+            ->setParameter(':published', 1, Types::INTEGER);
+        }
 
         $statement = $query->execute();
 

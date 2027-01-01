@@ -1,4 +1,10 @@
 services:
+    eztags.extra_languages:
+        class: Netgen\TagsBundle\Core\Persistence\Legacy\Tags\ExtraLanguages
+        arguments:
+            - "@ezpublish.spi.persistence.legacy.language.handler"
+            - '@?ezpublish.persistence.legacy.extra_languages_guard'
+
     eztags.field_type.eztags.converter:
         class: Netgen\TagsBundle\Core\Persistence\Legacy\Content\FieldValue\Converter\Tags
         tags:
@@ -9,6 +15,7 @@ services:
         arguments:
             - "@ezpublish.api.storage_engine.legacy.connection"
             - "@ezpublish.spi.persistence.legacy.language.handler"
+            - "@eztags.extra_languages"
 
     eztags.api.storage_engine.legacy.handler.tags.mapper:
         class: Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Mapper
@@ -22,11 +29,13 @@ services:
             - "@ezpublish.persistence.connection"
             - "@ezpublish.spi.persistence.legacy.language.handler"
             - "@ezpublish.persistence.legacy.language.mask_generator"
+            - "@eztags.extra_languages"
 
     eztags.api.storage_engine.legacy.handler.tags.gateway.exception_conversion:
         class: Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\ExceptionConversion
         arguments:
             - "@eztags.api.storage_engine.legacy.handler.tags.gateway.inner"
+            - '@?ezpublish.persistence.legacy.extra_languages_guard'
 
     eztags.api.storage_engine.legacy.handler.tags:
         class: Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Handler

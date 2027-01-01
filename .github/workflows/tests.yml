@@ -48,3 +48,107 @@ jobs:
           ln -s ../se7enxweb/ezplatform-kernel ../se7enxweb/ezplatform-solr-search-engine vendor/ezsystems/
 
       - run: vendor/bin/phpunit -c ${{ matrix.phpunit }} --colors=always
+
+  kernels:
+    name: Kernel ${{ matrix.kernel }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # The first one only refuses to save tags on a website with more than 62 languages, the second one can do it
+        kernel: ['1.3.50', '1.3.x-dev as 1.3.99']
+
+    steps:
+      - uses: actions/checkout@v6
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+
+      - run: |
+            composer require --no-update --no-interaction "se7enxweb/ezplatform-kernel:${{ matrix.kernel }}" "se7enxweb/ezplatform-admin-ui:^2.3.44" "se7enxweb/ezplatform-rest:^1.3.27" "se7enxweb/ezplatform-content-forms:^1.3.19" "se7enxweb/ezplatform-solr-search-engine:^3.3.19" "twig/twig:^3.32.1" "lcobucci/jwt:^5.6.2"
+            composer update --prefer-dist
+            composer show se7enxweb/ezplatform-kernel | grep -E '^(versions|source)'
+
+      # The tests read files of these packages under their original names
+      - run: >-
+          mkdir -p vendor/ezsystems &&
+          ln -s ../se7enxweb/ezplatform-kernel ../se7enxweb/ezplatform-solr-search-engine vendor/ezsystems/
+
+      - run: vendor/bin/phpunit -c phpunit.xml --colors=always
+      - run: vendor/bin/phpunit -c phpunit-integration-legacy.xml --testdox --verbose --colors=always
+        if: always()
+
+  databases:
+    name: ${{ matrix.database }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - database: PostgreSQL 16
+            image: postgres:16
+            port: 5432
+            url: pgsql://tags:tags@127.0.0.1:5432/testdb
+            version: '16'
+            ready: pg_isready -h 127.0.0.1 -U tags -d testdb
+          - database: MySQL 8.4
+            image: mysql:8.4
+            port: 3306
+            url: mysql://tags:tags@127.0.0.1:3306/testdb
+            version: '8.4'
+            ready: mysqladmin -h 127.0.0.1 -utags -ptags ping
+          - database: MariaDB 11.4
+            image: mariadb:11.4
+            port: 3306
+            url: mysql://tags:tags@127.0.0.1:3306/testdb
+            version: 11.4.0-MariaDB
+            ready: mariadb-admin -h 127.0.0.1 -utags -ptags ping
+
+    # Each image reads the variables that are its own
+    services:
+      database:
+        image: ${{ matrix.image }}
+        ports:
+          - ${{ matrix.port }}:${{ matrix.port }}
+        env:
+          POSTGRES_USER: tags
+          POSTGRES_PASSWORD: tags
+          POSTGRES_DB: testdb
+          MYSQL_ROOT_PASSWORD: tags
+          MYSQL_USER: tags
+          MYSQL_PASSWORD: tags
+          MYSQL_DATABASE: testdb
+        options: >-
+          --health-cmd "${{ matrix.ready }}"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+
+    env:
+      DATABASE: ${{ matrix.url }}
+      DATABASE_URL: ${{ matrix.url }}?serverVersion=${{ matrix.version }}
+
+    steps:
+      - uses: actions/checkout@v6
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_pgsql, pdo_mysql
+          coverage: none
+
+      - run: |
+            composer require --no-update --no-interaction "se7enxweb/ezplatform-kernel:1.3.x-dev as 1.3.99" "se7enxweb/ezplatform-admin-ui:^2.3.44" "se7enxweb/ezplatform-rest:^1.3.27" "se7enxweb/ezplatform-content-forms:^1.3.19" "se7enxweb/ezplatform-solr-search-engine:^3.3.19" "twig/twig:^3.32.1" "lcobucci/jwt:^5.6.2"
+            composer update --prefer-dist
+
+      # The tests read files of these packages under their original names
+      - run: >-
+          mkdir -p vendor/ezsystems &&
+          ln -s ../se7enxweb/ezplatform-kernel ../se7enxweb/ezplatform-solr-search-engine vendor/ezsystems/
+
+      - run: vendor/bin/phpunit -c phpunit.xml --colors=always
+      - run: vendor/bin/phpunit -c phpunit-integration-legacy.xml --colors=always
+        if: always()

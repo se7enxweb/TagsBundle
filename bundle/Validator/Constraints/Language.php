@@ -13,6 +13,11 @@ final class Language extends Constraint
      */
     public $message = 'eztags.language.no_language';
 
+    /**
+     * @var string
+     */
+    public $notMainMessage = 'eztags.language.not_main_language';
+
     public function validatedBy(): string
     {
         return 'eztags_language';
