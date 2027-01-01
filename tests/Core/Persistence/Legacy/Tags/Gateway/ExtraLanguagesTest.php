@@ -137,6 +137,45 @@ final class ExtraLanguagesTest extends TestCase
     }
 
     /**
+     * The mask does not depend on whether the mask generator of the core knows these languages.
+     */
+    public function testLanguageMaskIsMadeOfLanguagesWithABit(): void
+    {
+        $maskGenerator = new class((new LanguageHandlerMock(ExtraLanguagesFactory::LANGUAGES))($this)) extends MaskGenerator {
+            /** @var array<int, string[]> */
+            public array $languageCodes = [];
+
+            public function generateLanguageMaskFromLanguageCodes(array $languageCodes, bool $isAlwaysAvailable = false): int
+            {
+                $this->languageCodes[] = $languageCodes;
+
+                return parent::generateLanguageMaskFromLanguageCodes($languageCodes, $isAlwaysAvailable);
+            }
+        };
+        $this->handler = $this->createHandler($this->getDatabaseConnection(), true, $maskGenerator);
+
+        $createStruct = new CreateStruct();
+        $createStruct->parentTagId = 301;
+        $createStruct->mainLanguageCode = 'ger-DE';
+        $createStruct->keywords = ['gsw-CH' => 'Hüsli', 'ger-DE' => 'Haus'];
+        $createStruct->remoteId = 'new-tag';
+        $createStruct->alwaysAvailable = true;
+        $tag = $this->handler->create($createStruct);
+
+        $synonymCreateStruct = new SynonymCreateStruct();
+        $synonymCreateStruct->mainTagId = $tag->id;
+        $synonymCreateStruct->mainLanguageCode = 'eng-GB';
+        $synonymCreateStruct->keywords = ['nds-DE' => 'Huus', 'eng-GB' => 'house'];
+        $synonymCreateStruct->remoteId = 'new-synonym';
+        $synonymCreateStruct->alwaysAvailable = false;
+        $this->handler->addSynonym($synonymCreateStruct);
+
+        $this->update($tag->id, ['gsw-CH' => 'Huus', 'eng-GB' => 'house', 'ger-DE' => 'Haus'], 'ger-DE', true);
+
+        self::assertSame([['ger-DE'], ['eng-GB'], ['eng-GB', 'ger-DE']], $maskGenerator->languageCodes);
+    }
+
+    /**
      * One translation is changed, one added and one removed. The mask only knows the languages with a bit.
      */
     public function testUpdate(): void
@@ -321,10 +360,10 @@ final class ExtraLanguagesTest extends TestCase
         }, $connection->statements);
     }
 
-    private function createHandler(Connection $connection, ?bool $isEnabled = true): Handler
+    private function createHandler(Connection $connection, ?bool $isEnabled = true, ?MaskGenerator $maskGenerator = null): Handler
     {
         $languageHandler = (new LanguageHandlerMock(ExtraLanguagesFactory::LANGUAGES))($this);
-        $maskGenerator = new MaskGenerator($languageHandler);
+        $maskGenerator ??= new MaskGenerator($languageHandler);
 
         return new Handler(
             new DoctrineDatabase(
