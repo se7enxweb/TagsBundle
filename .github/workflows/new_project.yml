@@ -94,25 +94,25 @@ jobs:
       - name: The tables are there
         working-directory: project
         run: |
-          php bin/console doctrine:query:sql 'SELECT COUNT(main_language_id) FROM eztags'
-          php bin/console doctrine:query:sql 'SELECT COUNT(priority) FROM eztags_attribute_link'
-          php bin/console doctrine:query:sql 'SELECT COUNT(locale) FROM eztags_keyword'
+          php bin/console dbal:run-sql 'SELECT COUNT(main_language_id) FROM eztags'
+          php bin/console dbal:run-sql 'SELECT COUNT(priority) FROM eztags_attribute_link'
+          php bin/console dbal:run-sql 'SELECT COUNT(locale) FROM eztags_keyword'
 
       - name: Only a missing table is added to an older project
         working-directory: project
         run: |
-          php bin/console doctrine:query:sql "INSERT INTO eztags_keyword (keyword_id, language_id, keyword, locale, status) VALUES (1, 2, 'kept', 'eng-GB', 1)"
-          php bin/console doctrine:query:sql 'DROP TABLE eztags_attribute_link'
-          php bin/console doctrine:query:sql "DELETE FROM ibexa_doctrine_migration_versions WHERE version LIKE '%CreateTagsTables%'"
+          php bin/console dbal:run-sql "INSERT INTO eztags_keyword (keyword_id, language_id, keyword, locale, status) VALUES (1, 2, 'kept', 'eng-GB', 1)"
+          php bin/console dbal:run-sql 'DROP TABLE eztags_attribute_link'
+          php bin/console dbal:run-sql "DELETE FROM ibexa_doctrine_migration_versions WHERE version LIKE '%CreateTagsTables%'"
           php bin/console ibexa:doctrine:migrations:migrate --no-interaction --no-all-or-nothing
-          php bin/console doctrine:query:sql 'SELECT COUNT(priority) FROM eztags_attribute_link'
-          php bin/console doctrine:query:sql 'SELECT keyword FROM eztags_keyword' | grep kept
+          php bin/console dbal:run-sql 'SELECT COUNT(priority) FROM eztags_attribute_link'
+          php bin/console dbal:run-sql 'SELECT keyword FROM eztags_keyword' | grep kept
 
       - name: A project that hides the tables from Doctrine can still migrate
         working-directory: project
         run: |
           printf 'doctrine:\n    dbal:\n        schema_filter: ~^(?!eztags)~\n' > config/packages/zz_schema_filter.yaml
-          php bin/console doctrine:query:sql "DELETE FROM ibexa_doctrine_migration_versions WHERE version LIKE '%CreateTagsTables%'"
+          php bin/console dbal:run-sql "DELETE FROM ibexa_doctrine_migration_versions WHERE version LIKE '%CreateTagsTables%'"
           php bin/console ibexa:doctrine:migrations:migrate --no-interaction --no-all-or-nothing
-          php bin/console doctrine:query:sql 'SELECT keyword FROM eztags_keyword' | grep kept
+          php bin/console dbal:run-sql 'SELECT keyword FROM eztags_keyword' | grep kept
           php bin/console ibexa:doctrine:migrations:up-to-date
