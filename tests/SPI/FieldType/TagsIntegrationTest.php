@@ -6,6 +6,7 @@ namespace Netgen\TagsBundle\Tests\SPI\FieldType;
 
 use eZ\Publish\Core\FieldType\FieldSettings;
 use eZ\Publish\Core\MVC\ConfigResolverInterface;
+use eZ\Publish\SPI\Persistence\Content;
 use eZ\Publish\SPI\Persistence\Content\Field;
 use eZ\Publish\SPI\Persistence\Content\FieldTypeConstraints;
 use eZ\Publish\SPI\Persistence\Content\FieldValue;
@@ -21,6 +22,7 @@ use Netgen\TagsBundle\Tests\Core\Persistence\Legacy\Content\LanguageHandlerMock;
 use function array_filter;
 use function file_get_contents;
 use function preg_split;
+use function usort;
 
 final class TagsIntegrationTest extends BaseIntegrationTest
 {
@@ -40,7 +42,7 @@ final class TagsIntegrationTest extends BaseIntegrationTest
 
         if (self::$dbConnection === null) {
             $dbName = $this->getDatabaseConnection()->getDatabasePlatform()->getName();
-            $schema = __DIR__ . '/../../_fixtures/schema/schema.' . $dbName . '.sql';
+            $schema = __DIR__ . '/../../_fixtures/schema/schema.' . ($dbName === 'postgresql' ? 'pgsql' : $dbName) . '.sql';
 
             /** @var array $queries */
             $queries = preg_split('(;\\s*$)m', (string) file_get_contents($schema));
@@ -232,5 +234,34 @@ final class TagsIntegrationTest extends BaseIntegrationTest
             'main_language_code' => 'eng-GB',
             'language_codes' => ['eng-GB'],
         ];
+    }
+
+    /**
+     * @depends testCreateContent
+     */
+    public function testLoadField(): Content
+    {
+        return self::sortFields(parent::testLoadField());
+    }
+
+    /**
+     * @param mixed $contentId
+     * @param mixed $contentVersion
+     */
+    protected function updateContent($contentId, $contentVersion, Field $field): Content
+    {
+        return self::sortFields(parent::updateContent($contentId, $contentVersion, $field));
+    }
+
+    /**
+     * The tests take a field by its position, and the core reads the fields in the order the database gives them.
+     */
+    private static function sortFields(Content $content): Content
+    {
+        usort($content->fields, static function (Field $one, Field $other): int {
+            return [$one->fieldDefinitionId, $one->id === null] <=> [$other->fieldDefinitionId, $other->id === null];
+        });
+
+        return $content;
     }
 }
