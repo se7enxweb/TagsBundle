@@ -339,7 +339,10 @@ final class HandlerContentTest extends LanguageAwareTestCase
         );
     }
 
-    private function getContentMapperMock(): Mapper&MockObject
+    /**
+     * @return Mapper&MockObject
+     */
+    private function getContentMapperMock(): Mapper
     {
         $mapperMock = $this->getMockBuilder(Mapper::class)
             ->onlyMethods(['extractContentFromRows'])

@@ -28,11 +28,14 @@ use function is_int;
 
 final class TagLimitationTypeTest extends Base
 {
-    private Handler&MockObject $tagsHandlerMock;
+    /** @var Handler&MockObject */
+    private Handler $tagsHandlerMock;
 
-    private MockObject&PersistenceHandler $persistenceHandlerMock;
+    /** @var PersistenceHandler&MockObject */
+    private PersistenceHandler $persistenceHandlerMock;
 
-    private MockObject&User $userMock;
+    /** @var User&MockObject */
+    private User $userMock;
 
     private TagLimitationType $limitationType;
 
@@ -240,8 +243,10 @@ final class TagLimitationTypeTest extends Base
 
     /**
      * @dataProvider provideEvaluateCases
+     *
+     * @param mixed $expected
      */
-    public function testEvaluate(TagLimitation $limitation, ValueObject $object, mixed $expected): void
+    public function testEvaluate(TagLimitation $limitation, ValueObject $object, $expected): void
     {
         $this->userMock->expects(self::never())->method(self::anything());
 

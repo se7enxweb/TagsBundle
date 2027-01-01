@@ -10,9 +10,17 @@ final class ConfigResolverStub implements ConfigResolverInterface
 {
     private string $defaultNamespace = 'ibexa.site_access.config';
 
-    public function __construct(private array $parameters) {}
+    private array $parameters;
 
-    public function getParameter(string $paramName, ?string $namespace = null, ?string $scope = null): mixed
+    public function __construct(array $parameters)
+    {
+        $this->parameters = $parameters;
+    }
+
+    /**
+     * @return mixed
+     */
+    public function getParameter(string $paramName, ?string $namespace = null, ?string $scope = null)
     {
         return $this->parameters[$namespace ?? $this->defaultNamespace][$paramName] ?? null;
     }

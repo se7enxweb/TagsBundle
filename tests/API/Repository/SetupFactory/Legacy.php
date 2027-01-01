@@ -27,6 +27,9 @@ use Symfony\Component\DependencyInjection\Loader\YamlFileLoader;
 use function array_filter;
 use function file_get_contents;
 use function preg_split;
+use function trim;
+
+use const PREG_SPLIT_NO_EMPTY;
 
 /**
  * A Test Factory is used to setup the infrastructure for a tests, based on a
@@ -34,6 +37,8 @@ use function preg_split;
  */
 final class Legacy extends BaseLegacy
 {
+    private const EXTRA_LANGUAGES_STATE = ['name' => 'exp-extra-languages', 'value' => 'enabled'];
+
     /**
      * Initial data for eztags field type.
      */
@@ -54,12 +59,16 @@ final class Legacy extends BaseLegacy
         /** @var \Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator $languageMaskGenerator */
         $languageMaskGenerator = $this->getServiceContainer()->get('netgen_tags.ibexa.persistence.legacy.language.mask_generator');
 
+        /** @var \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\ExtraLanguages $extraLanguages */
+        $extraLanguages = $this->getServiceContainer()->get('netgen_tags.test.extra_languages');
+
         $tagsHandler = new Handler(
             new ExceptionConversion(
                 new DoctrineDatabase(
                     $this->getDatabaseConnection(),
                     $languageHandler,
                     $languageMaskGenerator,
+                    $extraLanguages,
                 ),
             ),
             new Mapper(
@@ -73,6 +82,34 @@ final class Legacy extends BaseLegacy
             $tagsHandler,
             new TagsMapper($languageHandler),
         );
+    }
+
+    /**
+     * Switches languages without a bit on, as Exponential does. Nothing may have asked for languages before.
+     *
+     * @param array<string, int> $languages ids by code
+     */
+    public function enableExtraLanguages(array $languages): void
+    {
+        $connection = $this->getDatabaseConnection();
+        // Up to core 4.6.33.9 only Exponential makes this table
+        if ($connection->getSchemaManager()->tablesExist(['exp_language'])) {
+            foreach ($languages as $languageCode => $id) {
+                $connection->insert('exp_language', ['id' => $id, 'locale' => $languageCode, 'name' => $languageCode]);
+            }
+        }
+
+        $connection->insert('ezsite_data', self::EXTRA_LANGUAGES_STATE);
+    }
+
+    public function disableExtraLanguages(): void
+    {
+        $connection = $this->getDatabaseConnection();
+        if ($connection->getSchemaManager()->tablesExist(['exp_language'])) {
+            $connection->executeStatement('DELETE FROM exp_language');
+        }
+
+        $connection->delete('ezsite_data', self::EXTRA_LANGUAGES_STATE);
     }
 
     public function insertData(): void
@@ -123,7 +160,7 @@ final class Legacy extends BaseLegacy
         $setValPath = __DIR__ . '/../../../_fixtures/schema/setval.postgresql.sql';
 
         /** @var string[] $queries */
-        $queries = preg_split('(;\s*$)m', (string) file_get_contents($setValPath));
+        $queries = preg_split('(;\s*$)m', trim((string) file_get_contents($setValPath)), -1, PREG_SPLIT_NO_EMPTY);
 
         foreach ($queries as $query) {
             $this->getDatabaseConnection()->exec($query);
@@ -163,7 +200,7 @@ final class Legacy extends BaseLegacy
         return array_filter($queries);
     }
 
-    private function getDatabaseConnection(): Connection
+    public function getDatabaseConnection(): Connection
     {
         if (!isset($this->connection)) {
             /** @var \Doctrine\DBAL\Connection $connection */

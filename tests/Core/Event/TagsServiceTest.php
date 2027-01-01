@@ -20,9 +20,11 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 final class TagsServiceTest extends TestCase
 {
-    private CoreTagsService&MockObject $tagsService;
+    /** @var CoreTagsService&MockObject */
+    private CoreTagsService $tagsService;
 
-    private EventDispatcherInterface&MockObject $eventDispatcher;
+    /** @var EventDispatcherInterface&MockObject */
+    private EventDispatcherInterface $eventDispatcher;
 
     protected function setUp(): void
     {

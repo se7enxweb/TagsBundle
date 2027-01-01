@@ -275,7 +275,10 @@ final class HandlerLocationTest extends LanguageAwareTestCase
         );
     }
 
-    private function getLocationMapperMock(): LocationMapper&MockObject
+    /**
+     * @return LocationMapper&MockObject
+     */
+    private function getLocationMapperMock(): LocationMapper
     {
         $mapperMock = $this->createMock(LocationMapper::class);
 

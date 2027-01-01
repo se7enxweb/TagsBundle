@@ -17,9 +17,11 @@ use PHPUnit\Framework\MockObject\MockObject;
 
 final class TagIdTest extends TestCase
 {
-    private FieldNameResolver&MockObject $fieldNameResolver;
+    /** @var FieldNameResolver&MockObject */
+    private FieldNameResolver $fieldNameResolver;
 
-    private Handler&MockObject $contentTypeHandler;
+    /** @var Handler&MockObject */
+    private Handler $contentTypeHandler;
 
     private TagId $visitor;
 

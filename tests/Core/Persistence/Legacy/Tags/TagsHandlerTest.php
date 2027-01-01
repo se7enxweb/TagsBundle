@@ -22,9 +22,11 @@ use PHPUnit\Framework\MockObject\MockObject;
 
 final class TagsHandlerTest extends TestCase
 {
-    private Gateway&MockObject $gateway;
+    /** @var Gateway&MockObject */
+    private Gateway $gateway;
 
-    private Mapper&MockObject $mapper;
+    /** @var Mapper&MockObject */
+    private Mapper $mapper;
 
     private SPIHandler $tagsHandler;
 
@@ -974,7 +976,10 @@ final class TagsHandlerTest extends TestCase
         return new Handler($this->gateway, $this->mapper);
     }
 
-    private function getMockedTagsHandler(array $mockedMethods): Handler&MockObject
+    /**
+     * @return Handler&MockObject
+     */
+    private function getMockedTagsHandler(array $mockedMethods): Handler
     {
         $this->gateway = $this->createMock(Gateway::class);
 
