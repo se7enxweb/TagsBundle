@@ -23,11 +23,18 @@ final class LanguageHandlerMock
      */
     private array $languages = [];
 
-    public function __construct()
+    /**
+     * @param array<string, int> $extraLanguages ids by code of languages that have no bit
+     */
+    public function __construct(array $extraLanguages = [])
     {
+        foreach ($extraLanguages as $languageCode => $id) {
+            $this->languages[$languageCode] = new Language(['id' => $id, 'languageCode' => $languageCode, 'name' => $languageCode]);
+        }
+
         $this->languages['eng-US'] = new Language(
             [
-                'id' => 2,
+                'id' => 8,
                 'languageCode' => 'eng-US',
                 'name' => 'English (American)',
             ],
@@ -41,7 +48,7 @@ final class LanguageHandlerMock
         );
         $this->languages['eng-GB'] = new Language(
             [
-                'id' => 8,
+                'id' => 2,
                 'languageCode' => 'eng-GB',
                 'name' => 'English (United Kingdom)',
             ],
@@ -54,28 +61,21 @@ final class LanguageHandlerMock
             ->disableOriginalConstructor()
             ->getMock();
 
+        $byId = [];
+        $byCode = [];
+        foreach ($this->languages as $languageCode => $language) {
+            $byId[] = [$language->id, $language];
+            $byId[] = [(string) $language->id, $language];
+            $byCode[] = [$languageCode, $language];
+        }
+
         $mock
             ->method('load')
-            ->willReturnMap(
-                [
-                    [2, $this->languages['eng-US']],
-                    [4, $this->languages['ger-DE']],
-                    [8, $this->languages['eng-GB']],
-                    ['2', $this->languages['eng-US']],
-                    ['4', $this->languages['ger-DE']],
-                    ['8', $this->languages['eng-GB']],
-                ],
-            );
+            ->willReturnMap($byId);
 
         $mock
             ->method('loadByLanguageCode')
-            ->willReturnMap(
-                [
-                    ['eng-US', $this->languages['eng-US']],
-                    ['ger-DE', $this->languages['ger-DE']],
-                    ['eng-GB', $this->languages['eng-GB']],
-                ],
-            );
+            ->willReturnMap($byCode);
 
         $mock
             ->method('loadListByLanguageCodes')
@@ -83,7 +83,9 @@ final class LanguageHandlerMock
                 fn (array $languageCodes): array => iterator_to_array(
                     (function () use ($languageCodes): Generator {
                         foreach ($languageCodes as $languageCode) {
-                            yield $languageCode => $this->languages[$languageCode];
+                            if (isset($this->languages[$languageCode])) {
+                                yield $languageCode => $this->languages[$languageCode];
+                            }
                         }
                     })(),
                 ),

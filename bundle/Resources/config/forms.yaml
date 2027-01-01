@@ -11,6 +11,7 @@ services:
         arguments:
             - "@ibexa.api.service.language"
             - "@ibexa.config.resolver"
+            - "@netgen_tags.extra_languages"
         tags:
             - { name: form.type }
 

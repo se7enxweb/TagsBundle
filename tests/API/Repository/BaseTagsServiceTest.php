@@ -29,10 +29,11 @@ use function implode;
 use function time;
 use function trim;
 
-use const PHP_INT_MAX;
-
 abstract class BaseTagsServiceTest extends BaseTestCase
 {
+    /** No tag has it, and it fits into the column on every database. */
+    protected const int UNKNOWN_ID = 2147483647;
+
     protected Repository $repository;
 
     protected TagsService $tagsService;
@@ -171,7 +172,7 @@ abstract class BaseTagsServiceTest extends BaseTestCase
     {
         $this->expectException(NotFoundException::class);
 
-        $this->tagsService->loadTag(PHP_INT_MAX);
+        $this->tagsService->loadTag(self::UNKNOWN_ID);
     }
 
     /**
@@ -550,7 +551,7 @@ abstract class BaseTagsServiceTest extends BaseTestCase
         $this->expectException(NotFoundException::class);
 
         $this->tagsService->getRelatedContent(
-            $this->tagsService->loadTag(PHP_INT_MAX),
+            $this->tagsService->loadTag(self::UNKNOWN_ID),
         );
     }
 
@@ -607,7 +608,7 @@ abstract class BaseTagsServiceTest extends BaseTestCase
         $this->expectException(NotFoundException::class);
 
         $this->tagsService->getRelatedContentCount(
-            $this->tagsService->loadTag(PHP_INT_MAX),
+            $this->tagsService->loadTag(self::UNKNOWN_ID),
         );
     }
 
@@ -812,7 +813,7 @@ abstract class BaseTagsServiceTest extends BaseTestCase
         $this->tagsService->updateTag(
             new Tag(
                 [
-                    'id' => PHP_INT_MAX,
+                    'id' => self::UNKNOWN_ID,
                     'mainTagId' => 0,
                 ],
             ),
@@ -961,7 +962,7 @@ abstract class BaseTagsServiceTest extends BaseTestCase
     {
         $this->expectException(NotFoundException::class);
 
-        $createStruct = $this->tagsService->newSynonymCreateStruct(PHP_INT_MAX, 'eng-GB');
+        $createStruct = $this->tagsService->newSynonymCreateStruct(self::UNKNOWN_ID, 'eng-GB');
         $createStruct->setKeyword('Test tag');
 
         $this->tagsService->addSynonym($createStruct);
@@ -1056,7 +1057,7 @@ abstract class BaseTagsServiceTest extends BaseTestCase
             $this->tagsService->convertToSynonym(
                 new Tag(
                     [
-                        'id' => PHP_INT_MAX,
+                        'id' => self::UNKNOWN_ID,
                     ],
                 ),
                 new Tag(
@@ -1079,7 +1080,7 @@ abstract class BaseTagsServiceTest extends BaseTestCase
                 ),
                 new Tag(
                     [
-                        'id' => PHP_INT_MAX,
+                        'id' => self::UNKNOWN_ID,
                     ],
                 ),
             );
@@ -1197,7 +1198,7 @@ abstract class BaseTagsServiceTest extends BaseTestCase
             $this->tagsService->mergeTags(
                 new Tag(
                     [
-                        'id' => PHP_INT_MAX,
+                        'id' => self::UNKNOWN_ID,
                     ],
                 ),
                 new Tag(
@@ -1220,7 +1221,7 @@ abstract class BaseTagsServiceTest extends BaseTestCase
                 ),
                 new Tag(
                     [
-                        'id' => PHP_INT_MAX,
+                        'id' => self::UNKNOWN_ID,
                     ],
                 ),
             );
@@ -1310,7 +1311,7 @@ abstract class BaseTagsServiceTest extends BaseTestCase
             $this->tagsService->copySubtree(
                 new Tag(
                     [
-                        'id' => PHP_INT_MAX,
+                        'id' => self::UNKNOWN_ID,
                         'parentTagId' => 42,
                     ],
                 ),
@@ -1336,7 +1337,7 @@ abstract class BaseTagsServiceTest extends BaseTestCase
                 ),
                 new Tag(
                     [
-                        'id' => PHP_INT_MAX,
+                        'id' => self::UNKNOWN_ID,
                         'parentTagId' => 24,
                     ],
                 ),
@@ -1477,7 +1478,7 @@ abstract class BaseTagsServiceTest extends BaseTestCase
             $this->tagsService->moveSubtree(
                 new Tag(
                     [
-                        'id' => PHP_INT_MAX,
+                        'id' => self::UNKNOWN_ID,
                         'parentTagId' => 42,
                     ],
                 ),
@@ -1503,7 +1504,7 @@ abstract class BaseTagsServiceTest extends BaseTestCase
                 ),
                 new Tag(
                     [
-                        'id' => PHP_INT_MAX,
+                        'id' => self::UNKNOWN_ID,
                         'parentTagId' => 24,
                     ],
                 ),
@@ -1654,7 +1655,7 @@ abstract class BaseTagsServiceTest extends BaseTestCase
         $this->tagsService->deleteTag(
             new Tag(
                 [
-                    'id' => PHP_INT_MAX,
+                    'id' => self::UNKNOWN_ID,
                     'mainTagId' => 0,
                 ],
             ),

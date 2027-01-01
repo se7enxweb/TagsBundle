@@ -58,7 +58,7 @@ final class DoctrineDatabaseTest extends TestCase
         // Update PostgreSQL sequences
         $dbConnection = $this->getDatabaseConnection();
 
-        $queries = preg_split('(;\s*$)m', (string) file_get_contents(__DIR__ . '/../../../../../schema/_fixtures/setval.postgresql.sql'));
+        $queries = preg_split('(;\s*$)m', (string) file_get_contents(__DIR__ . '/../../../../../_fixtures/schema/setval.postgresql.sql'));
 
         if (!is_array($queries)) {
             return;
@@ -603,7 +603,7 @@ final class DoctrineDatabaseTest extends TestCase
         $query = $this->connection->createQueryBuilder();
         self::assertQueryResult(
             [
-                [97, 40, 0, 'New tag', 4, '/8/7/40/97/', 'newRemoteId', 8, 8],
+                [97, 40, 0, 'New tag', 4, '/8/7/40/97/', 'newRemoteId', 2, 2],
             ],
             // 97 is the next inserted ID
             $query
@@ -634,7 +634,7 @@ final class DoctrineDatabaseTest extends TestCase
         $query = $this->connection->createQueryBuilder();
         self::assertQueryResult(
             [
-                [97, 0, 0, 'New tag', 1, '/97/', 'newRemoteId', 8, 8],
+                [97, 0, 0, 'New tag', 1, '/97/', 'newRemoteId', 2, 2],
             ],
             // 97 is the next inserted ID
             $query
@@ -665,7 +665,7 @@ final class DoctrineDatabaseTest extends TestCase
         $query = $this->connection->createQueryBuilder();
         self::assertQueryResult(
             [
-                [40, 7, 0, 'Updated tag', 3, '/8/7/40/', 'updatedRemoteId', 2, 11],
+                [40, 7, 0, 'Updated tag', 3, '/8/7/40/', 'updatedRemoteId', 8, 11],
             ],
             $query
                 ->select('id, parent_id, main_tag_id, keyword, depth, path_string, remote_id, main_language_id, language_mask')
@@ -701,7 +701,7 @@ final class DoctrineDatabaseTest extends TestCase
         $query = $this->connection->createQueryBuilder();
         self::assertQueryResult(
             [
-                [97, 7, 40, 'New synonym', 3, '/8/7/97/', 'newRemoteId', 8, 9],
+                [97, 7, 40, 'New synonym', 3, '/8/7/97/', 'newRemoteId', 2, 3],
             ],
             // 97 is the next inserted ID
             $query
@@ -757,7 +757,8 @@ final class DoctrineDatabaseTest extends TestCase
                 ->select('id', 'keyword_id', 'objectattribute_id', 'objectattribute_version', 'object_id')
                 ->from('eztags_attribute_link')
                 ->where($query->expr()->in('id', [':id']))
-                ->setParameter('id', [1284, 1285, 1286, 1287], ArrayParameterType::INTEGER),
+                ->setParameter('id', [1284, 1285, 1286, 1287], ArrayParameterType::INTEGER)
+                ->orderBy('id'),
         );
     }
 
@@ -793,7 +794,8 @@ final class DoctrineDatabaseTest extends TestCase
                 ->select('id', 'parent_id', 'depth', 'path_string')
                 ->from('eztags')
                 ->where($query->expr()->in('id', [':id']))
-                ->setParameter('id', [7, 13, 14, 27, 40, 53, 54, 55], ArrayParameterType::INTEGER),
+                ->setParameter('id', [7, 13, 14, 27, 40, 53, 54, 55], ArrayParameterType::INTEGER)
+                ->orderBy('id'),
         );
     }
 
