@@ -26,6 +26,7 @@ use function file_get_contents;
 use function implode;
 use function is_array;
 use function ksort;
+use function mb_strpos;
 use function preg_split;
 
 /**
