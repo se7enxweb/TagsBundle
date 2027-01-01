@@ -789,7 +789,8 @@ final class DoctrineDatabaseTest extends TestCase
                 ->select('id', 'keyword_id', 'objectattribute_id', 'objectattribute_version', 'object_id')
                 ->from('eztags_attribute_link')
                 ->where($query->expr()->in('id', [':id']))
-                ->setParameter('id', [1284, 1285, 1286, 1287], Connection::PARAM_INT_ARRAY),
+                ->setParameter('id', [1284, 1285, 1286, 1287], Connection::PARAM_INT_ARRAY)
+                ->orderBy('id'),
         );
     }
 
@@ -825,7 +826,8 @@ final class DoctrineDatabaseTest extends TestCase
                 ->select('id', 'parent_id', 'depth', 'path_string')
                 ->from('eztags')
                 ->where($query->expr()->in('id', [':id']))
-                ->setParameter('id', [7, 13, 14, 27, 40, 53, 54, 55], Connection::PARAM_INT_ARRAY),
+                ->setParameter('id', [7, 13, 14, 27, 40, 53, 54, 55], Connection::PARAM_INT_ARRAY)
+                ->orderBy('id'),
         );
     }
 
