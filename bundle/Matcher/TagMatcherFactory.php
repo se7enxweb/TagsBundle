@@ -24,7 +24,7 @@ final class TagMatcherFactory extends ClassNameMatcherFactory
         Repository $repository,
         TagsService $tagsService,
         ConfigResolverInterface $configResolver,
-        ContainerInterface $container,
+        ContainerInterface $container
     ) {
         $this->tagsService = $tagsService;
         $this->configResolver = $configResolver;

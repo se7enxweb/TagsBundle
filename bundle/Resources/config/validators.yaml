@@ -27,6 +27,7 @@ services:
         class: Netgen\TagsBundle\Validator\LanguageValidator
         arguments:
             - "@ibexa.api.service.language"
+            - "@netgen_tags.extra_languages"
         tags:
             - { name: validator.constraint_validator, alias: netgen_tags_language }
 

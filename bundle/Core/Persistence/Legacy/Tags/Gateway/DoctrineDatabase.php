@@ -11,14 +11,19 @@ use Doctrine\DBAL\Types\Types;
 use Ibexa\Contracts\Core\Persistence\Content\Language\Handler as LanguageHandler;
 use Ibexa\Core\Base\Exceptions\NotFoundException;
 use Ibexa\Core\Persistence\Legacy\Content\Language\MaskGenerator as LanguageMaskGenerator;
+use Netgen\TagsBundle\Core\Persistence\Legacy\Tags\ExtraLanguages;
 use Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway;
 use Netgen\TagsBundle\SPI\Persistence\Tags\CreateStruct;
 use Netgen\TagsBundle\SPI\Persistence\Tags\SynonymCreateStruct;
 use Netgen\TagsBundle\SPI\Persistence\Tags\UpdateStruct;
 
+use function array_column;
+use function array_keys;
 use function array_map;
 use function array_pop;
 use function array_slice;
+use function array_unique;
+use function array_values;
 use function count;
 use function explode;
 use function implode;
@@ -26,9 +31,9 @@ use function is_array;
 use function is_bool;
 use function mb_strtolower;
 use function mb_substr_count;
-use function mb_trim;
 use function str_replace;
 use function time;
+use function trim;
 
 use const PHP_INT_MAX;
 
@@ -38,11 +43,18 @@ final class DoctrineDatabase extends Gateway
     private LanguageHandler $languageHandler;
     private LanguageMaskGenerator $languageMaskGenerator;
 
-    public function __construct(Connection $connection, LanguageHandler $languageHandler, LanguageMaskGenerator $languageMaskGenerator)
-    {
+    private ExtraLanguages $extraLanguages;
+
+    public function __construct(
+        Connection $connection,
+        LanguageHandler $languageHandler,
+        LanguageMaskGenerator $languageMaskGenerator,
+        ?ExtraLanguages $extraLanguages = null
+    ) {
         $this->connection = $connection;
         $this->languageHandler = $languageHandler;
         $this->languageMaskGenerator = $languageMaskGenerator;
+        $this->extraLanguages = $extraLanguages ?? new ExtraLanguages($languageHandler);
     }
 
     public function getBasicTagData(int $tagId): array
@@ -58,7 +70,7 @@ final class DoctrineDatabase extends Gateway
         $row = $query->execute()->fetch(FetchMode::ASSOCIATIVE);
 
         if (is_array($row)) {
-            return $row;
+            return $this->addExtraLanguages([$row])[0];
         }
 
         throw new NotFoundException('tag', $tagId);
@@ -80,7 +92,7 @@ final class DoctrineDatabase extends Gateway
         $row = $query->execute()->fetch(FetchMode::ASSOCIATIVE);
 
         if (is_array($row)) {
-            return $row;
+            return $this->addExtraLanguages([$row])[0];
         }
 
         throw new NotFoundException('tag', $remoteId);
@@ -96,7 +108,7 @@ final class DoctrineDatabase extends Gateway
             ),
         )->setParameter('id', $tagId, Types::INTEGER);
 
-        return $query->execute()->fetchAll(FetchMode::ASSOCIATIVE);
+        return $this->addExtraLanguages($query->execute()->fetchAll(FetchMode::ASSOCIATIVE));
     }
 
     public function getFullTagDataByRemoteId(string $remoteId, ?array $translations = null, bool $useAlwaysAvailable = true): array
@@ -110,7 +122,7 @@ final class DoctrineDatabase extends Gateway
         )
         ->setParameter('remote_id', $remoteId, Types::STRING);
 
-        return $query->execute()->fetchAll(FetchMode::ASSOCIATIVE);
+        return $this->addExtraLanguages($query->execute()->fetchAll(FetchMode::ASSOCIATIVE));
     }
 
     public function getFullTagDataByKeywordAndParentId(string $keyword, int $parentId, ?array $translations = null, bool $useAlwaysAvailable = true): array
@@ -128,7 +140,7 @@ final class DoctrineDatabase extends Gateway
         )->setParameter('keyword', $keyword, Types::STRING)
         ->setParameter('parent_id', $parentId, Types::INTEGER);
 
-        return $query->execute()->fetchAll(FetchMode::ASSOCIATIVE);
+        return $this->addExtraLanguages($query->execute()->fetchAll(FetchMode::ASSOCIATIVE));
     }
 
     public function getChildren(int $tagId, int $offset = 0, int $limit = -1, ?array $translations = null, bool $useAlwaysAvailable = true): array
@@ -168,7 +180,7 @@ final class DoctrineDatabase extends Gateway
         ->setParameter('id', $tagIds, Connection::PARAM_INT_ARRAY)
         ->orderBy('eztags_keyword.keyword', 'ASC');
 
-        return $query->execute()->fetchAll(FetchMode::ASSOCIATIVE);
+        return $this->addExtraLanguages($query->execute()->fetchAll(FetchMode::ASSOCIATIVE));
     }
 
     public function getChildrenCount(int $tagId, ?array $translations = null, bool $useAlwaysAvailable = true): int
@@ -236,7 +248,7 @@ final class DoctrineDatabase extends Gateway
 
         $query->orderBy('eztags_keyword.keyword', 'ASC');
 
-        return $query->execute()->fetchAll(FetchMode::ASSOCIATIVE);
+        return $this->addExtraLanguages($query->execute()->fetchAll(FetchMode::ASSOCIATIVE));
     }
 
     public function getTagsByKeywordCount(string $keyword, string $translation, bool $useAlwaysAvailable = true, bool $exactMatch = true): int
@@ -296,7 +308,7 @@ final class DoctrineDatabase extends Gateway
             ),
         )->setParameter('id', $tagIds, Connection::PARAM_INT_ARRAY);
 
-        return $query->execute()->fetchAll(FetchMode::ASSOCIATIVE);
+        return $this->addExtraLanguages($query->execute()->fetchAll(FetchMode::ASSOCIATIVE));
     }
 
     public function getSynonymCount(int $tagId, ?array $translations = null, bool $useAlwaysAvailable = true): int
@@ -347,6 +359,8 @@ final class DoctrineDatabase extends Gateway
 
     public function create(CreateStruct $createStruct, ?array $parentTag = null): int
     {
+        $this->extraLanguages->requireMainLanguage($createStruct->mainLanguageCode);
+
         $query = $this->connection->createQueryBuilder();
         $query
             ->insert('eztags')
@@ -433,6 +447,8 @@ final class DoctrineDatabase extends Gateway
 
     public function update(UpdateStruct $updateStruct, int $tagId): void
     {
+        $this->extraLanguages->requireMainLanguage($updateStruct->mainLanguageCode ?? '');
+
         $query = $this->connection->createQueryBuilder();
         $query
             ->update('eztags')
@@ -488,6 +504,21 @@ final class DoctrineDatabase extends Gateway
                 ),
             )->setParameter('keyword_id', $tagId, Types::INTEGER);
 
+        if ($this->extraLanguages->isEnabled()) {
+            // The new data names the published keywords in extra languages. Others of language id 0 are not ours to remove
+            $query->andWhere(
+                $query->expr()->orX(
+                    $query->expr()->neq('language_id', ':extra_language_id'),
+                    $query->expr()->in('locale', [':locale']),
+                ),
+            )->setParameter('extra_language_id', ExtraLanguages::KEYWORD_LANGUAGE_ID, Types::INTEGER)
+            ->setParameter(
+                'locale',
+                array_keys(($updateStruct->keywords ?? []) + ($this->findExtraLanguages([$tagId])[$tagId] ?? [])),
+                Connection::PARAM_STR_ARRAY,
+            );
+        }
+
         $query->execute();
 
         $this->insertTagKeywords(
@@ -500,6 +531,8 @@ final class DoctrineDatabase extends Gateway
 
     public function createSynonym(SynonymCreateStruct $createStruct, array $tag): int
     {
+        $this->extraLanguages->requireMainLanguage($createStruct->mainLanguageCode);
+
         $query = $this->connection->createQueryBuilder();
         $query
             ->insert('eztags')
@@ -1074,6 +1107,53 @@ final class DoctrineDatabase extends Gateway
     }
 
     /**
+     * Adds the ids of the languages that the mask of a tag cannot name, as "extra_language_ids".
+     *
+     * @param array<int, array<string, mixed>> $rows with the id of the tag
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function addExtraLanguages(array $rows): array
+    {
+        if (count($rows) === 0 || !$this->extraLanguages->isEnabled()) {
+            return $rows;
+        }
+
+        $languageIds = $this->findExtraLanguages(array_values(array_unique(array_map('intval', array_column($rows, 'id')))));
+
+        return array_map(
+            static fn (array $row): array => ['extra_language_ids' => array_values($languageIds[(int) $row['id']] ?? [])] + $row,
+            $rows,
+        );
+    }
+
+    /**
+     * @param int[] $tagIds
+     *
+     * @return array<int, array<string, int>> ids of the languages by tag id and language code
+     */
+    private function findExtraLanguages(array $tagIds): array
+    {
+        $query = $this->connection->createQueryBuilder();
+        $query
+            ->select('keyword_id', 'locale')
+            ->from('eztags_keyword')
+            ->where(
+                $query->expr()->andX(
+                    $query->expr()->in('keyword_id', [':keyword_id']),
+                    $query->expr()->eq('language_id', ':language_id'),
+                    $query->expr()->eq('status', ':status'),
+                ),
+            )->setParameter('keyword_id', $tagIds, Connection::PARAM_INT_ARRAY)
+            ->setParameter('language_id', ExtraLanguages::KEYWORD_LANGUAGE_ID, Types::INTEGER)
+            ->setParameter('status', 1, Types::INTEGER)
+            ->orderBy('keyword_id', 'ASC')
+            ->addOrderBy('locale', 'ASC');
+
+        return $this->extraLanguages->groupByTag($query->execute()->fetchAll(FetchMode::ASSOCIATIVE));
+    }
+
+    /**
      * Inserts keywords for tag with provided tag ID.
      */
     private function insertTagKeywords(int $tagId, array $keywords, string $mainLanguageCode, bool $alwaysAvailable): void
@@ -1100,9 +1180,10 @@ final class DoctrineDatabase extends Gateway
                 )->setParameter('keyword_id', $tagId, Types::INTEGER)
                 ->setParameter(
                     'language_id',
-                    $this->languageHandler->loadByLanguageCode(
+                    $this->extraLanguages->getKeywordLanguageId(
                         $languageCode,
-                    )->id + (int) ($languageCode === $mainLanguageCode && $alwaysAvailable),
+                        $languageCode === $mainLanguageCode && $alwaysAvailable,
+                    ),
                     Types::INTEGER,
                 )
                 ->setParameter('keyword', $keyword, Types::STRING)
@@ -1118,7 +1199,7 @@ final class DoctrineDatabase extends Gateway
      */
     private function getSynonymPathString(int $synonymId, string $mainTagPathString): string
     {
-        $pathStringElements = explode('/', mb_trim($mainTagPathString, '/'));
+        $pathStringElements = explode('/', trim($mainTagPathString, '/'));
         array_pop($pathStringElements);
 
         return (count($pathStringElements) > 0 ? '/' . implode('/', $pathStringElements) : '') . '/' . $synonymId . '/';
@@ -1132,7 +1213,10 @@ final class DoctrineDatabase extends Gateway
         $languages = [];
 
         foreach ($keywords as $languageCode => $keyword) {
-            $languages[$languageCode] = true;
+            // A language without a bit must not get into the mask, where its id would mean other languages
+            if (!$this->extraLanguages->isExtra($languageCode)) {
+                $languages[$languageCode] = true;
+            }
         }
 
         if ($alwaysAvailable) {

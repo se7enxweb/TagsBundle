@@ -18,9 +18,11 @@ use PHPUnit\Framework\MockObject\MockObject;
 
 final class TagKeywordTest extends TestCase
 {
-    private FieldNameResolver&MockObject $fieldNameResolver;
+    /** @var FieldNameResolver&MockObject */
+    private FieldNameResolver $fieldNameResolver;
 
-    private Handler&MockObject $contentTypeHandler;
+    /** @var Handler&MockObject */
+    private Handler $contentTypeHandler;
 
     private TagKeyword $visitor;
 

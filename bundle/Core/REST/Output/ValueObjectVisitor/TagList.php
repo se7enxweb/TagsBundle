@@ -8,7 +8,7 @@ use Ibexa\Contracts\Rest\Output\Generator;
 use Ibexa\Contracts\Rest\Output\ValueObjectVisitor;
 use Ibexa\Contracts\Rest\Output\Visitor;
 
-use function mb_trim;
+use function trim;
 
 final class TagList extends ValueObjectVisitor
 {
@@ -31,7 +31,7 @@ final class TagList extends ValueObjectVisitor
                 'href',
                 $this->router->generate(
                     'ibexa.rest.netgen_tags_loadTag',
-                    ['tagPath' => mb_trim($restTag->tag->pathString, '/')],
+                    ['tagPath' => trim($restTag->tag->pathString, '/')],
                 ),
             );
             $generator->endAttribute('href');

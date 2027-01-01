@@ -14,9 +14,11 @@ use PHPUnit\Framework\TestCase;
 
 final class RelatedContentAdapterTest extends TestCase
 {
-    private MockObject&TagsService $tagsService;
+    /** @var TagsService&MockObject */
+    private TagsService $tagsService;
 
-    private ConfigResolverInterface&MockObject $configResolver;
+    /** @var ConfigResolverInterface&MockObject */
+    private ConfigResolverInterface $configResolver;
 
     protected function setUp(): void
     {

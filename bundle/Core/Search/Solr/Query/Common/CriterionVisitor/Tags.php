@@ -39,7 +39,7 @@ abstract class Tags extends Field
         FieldValueMapper $fieldValueMapper,
         Handler $contentTypeHandler,
         string $fieldTypeIdentifier,
-        string $fieldName,
+        string $fieldName
     ) {
         $this->contentTypeHandler = $contentTypeHandler;
         $this->fieldTypeIdentifier = $fieldTypeIdentifier;

@@ -23,7 +23,8 @@ use const PHP_INT_MAX;
 
 final class TagsTest extends FieldTypeTest
 {
-    private MockObject&TagsService $tagsService;
+    /** @var TagsService&MockObject */
+    private TagsService $tagsService;
 
     /**
      * Returns values for TagsService::loadTag based on input value.

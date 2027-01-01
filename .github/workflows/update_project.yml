@@ -1,0 +1,91 @@
+name: Update of a project
+
+# An existing project gets only the new version of this bundle. It has to work with the container of the old version
+# until the cache is cleared, and with the packages that the project keeps.
+
+on:
+  pull_request: ~
+  workflow_dispatch: ~
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-project-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  update:
+    name: From v5.3.4, PHP 7.4
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    env:
+      COMPOSER_NO_INTERACTION: '1'
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: bundle
+      - uses: actions/checkout@v6
+        with:
+          repository: se7enxweb/exponential-platform-legacy
+          ref: 4.6.x
+          path: project
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          extensions: gd, intl, xsl, pdo_mysql, mysqli, pdo_sqlite, sqlite3
+          ini-values: memory_limit=-1
+          coverage: none
+      - name: Keep the security check of Composer on
+        run: echo COMPOSER_NO_AUDIT=0 >> "$GITHUB_ENV"
+
+      - name: A project with v5.3.4, as on a live website
+        working-directory: project
+        run: |
+          {
+              echo APP_ENV=prod
+              echo APP_DEBUG=0
+              echo "APP_SECRET=$(openssl rand -hex 16)"
+              echo 'DATABASE_URL="sqlite:///%kernel.project_dir%/var/data.db"'
+              echo MESSENGER_TRANSPORT_DSN=sync://
+              echo SEARCH_ENGINE=legacy
+          } > .env.local
+          {
+              echo 'services:'
+              echo '    test.tags: { alias: netgen_tags.api.service.tags, public: true }'
+              echo '    test.repository: { alias: ibexa.api.repository, public: true }'
+          } > config/packages/zz_test.yaml
+          composer config -g github-oauth.github.com "${{ github.token }}"
+          composer require --no-update se7enxweb/tagsbundle:5.3.4
+          composer update --no-progress
+          php bin/console exponential:install --no-interaction exponential-oss
+          php bin/console cache:clear
+          composer show se7enxweb/tagsbundle | grep -F 'v5.3.4'
+          php ../bundle/.github/scripts/use_tags.php
+
+      - name: Update only the tags
+        working-directory: project
+        run: |
+          composer config repositories.tags '{"type": "path", "url": "../bundle", "options": {"symlink": false, "versions": {"se7enxweb/tagsbundle": "5.3.99"}}}'
+          composer require --no-update se7enxweb/tagsbundle:5.3.99
+          composer update se7enxweb/tagsbundle --with-dependencies --no-scripts --no-progress
+          composer audit --locked --abandoned=ignore
+
+      - name: Tags work before the cache is cleared
+        working-directory: project
+        run: php ../bundle/.github/scripts/use_tags.php
+
+      - name: Tags work after it
+        working-directory: project
+        run: |
+          php bin/console cache:clear
+          php ../bundle/.github/scripts/use_tags.php
+
+      - name: Tags work with an mbstring polyfill that has no mb_trim()
+        working-directory: project
+        run: |
+          composer update symfony/polyfill-mbstring --with symfony/polyfill-mbstring:1.30.0 --no-scripts --no-progress
+          php ../bundle/.github/scripts/use_tags.php

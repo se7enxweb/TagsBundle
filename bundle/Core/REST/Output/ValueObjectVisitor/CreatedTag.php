@@ -7,7 +7,7 @@ namespace Netgen\TagsBundle\Core\REST\Output\ValueObjectVisitor;
 use Ibexa\Contracts\Rest\Output\Generator;
 use Ibexa\Contracts\Rest\Output\Visitor;
 
-use function mb_trim;
+use function trim;
 
 final class CreatedTag extends RestTag
 {
@@ -23,7 +23,7 @@ final class CreatedTag extends RestTag
             $this->router->generate(
                 'ibexa.rest.netgen_tags_loadTag',
                 [
-                    'tagPath' => mb_trim($data->restTag->tag->pathString, '/'),
+                    'tagPath' => trim($data->restTag->tag->pathString, '/'),
                 ],
             ),
         );

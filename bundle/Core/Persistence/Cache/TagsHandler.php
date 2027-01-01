@@ -22,7 +22,7 @@ use function array_unique;
 use function count;
 use function explode;
 use function implode;
-use function mb_trim;
+use function trim;
 
 final class TagsHandler extends AbstractInMemoryHandler implements TagsHandlerInterface
 {
@@ -33,7 +33,7 @@ final class TagsHandler extends AbstractInMemoryHandler implements TagsHandlerIn
         TransactionAwareAdapterInterface $cache,
         PersistenceLogger $logger,
         InMemoryCache $inMemory,
-        TagsHandlerInterface $tagsHandler,
+        TagsHandlerInterface $tagsHandler
     ) {
         $this->tagsHandler = $tagsHandler;
         // No type hint on internal classes, parent::__construct will take care of checking that it gets what it expects.
@@ -55,7 +55,7 @@ final class TagsHandler extends AbstractInMemoryHandler implements TagsHandlerIn
             fn (int $tagId): Tag => $this->tagsHandler->load($tagId, $translations, $useAlwaysAvailable),
             static function (Tag $tag): array {
                 $tags = ['tag-' . $tag->id];
-                foreach (explode('/', mb_trim($tag->pathString, '/')) as $pathId) {
+                foreach (explode('/', trim($tag->pathString, '/')) as $pathId) {
                     $tags[] = 'tag-path-' . $pathId;
                 }
 
@@ -82,7 +82,7 @@ final class TagsHandler extends AbstractInMemoryHandler implements TagsHandlerIn
             fn (array $tagIds): array => $this->tagsHandler->loadList($tagIds, $translations, $useAlwaysAvailable),
             static function (Tag $tag): array {
                 $tags = ['tag-' . $tag->id];
-                foreach (explode('/', mb_trim($tag->pathString, '/')) as $pathId) {
+                foreach (explode('/', trim($tag->pathString, '/')) as $pathId) {
                     $tags[] = 'tag-path-' . $pathId;
                 }
 
@@ -315,7 +315,7 @@ final class TagsHandler extends AbstractInMemoryHandler implements TagsHandlerIn
     {
         $tags[] = 'tag-' . $tagId;
 
-        foreach (explode('/', mb_trim($pathString, '/')) as $pathId) {
+        foreach (explode('/', trim($pathString, '/')) as $pathId) {
             $tags[] = 'tag-path-' . $pathId;
         }
 

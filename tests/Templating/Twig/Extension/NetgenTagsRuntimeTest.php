@@ -19,11 +19,14 @@ final class NetgenTagsRuntimeTest extends TestCase
 {
     private NetgenTagsRuntime $runtime;
 
-    private MockObject&TagsService $tagsService;
+    /** @var TagsService&MockObject */
+    private TagsService $tagsService;
 
-    private LanguageService&MockObject $languageService;
+    /** @var LanguageService&MockObject */
+    private LanguageService $languageService;
 
-    private ContentTypeService&MockObject $contentTypeService;
+    /** @var ContentTypeService&MockObject */
+    private ContentTypeService $contentTypeService;
 
     private Tag $tag;
 
