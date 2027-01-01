@@ -7,10 +7,12 @@ namespace Netgen\TagsBundle\Core\FieldType\Tags;
 use eZ\Publish\API\Repository\Exceptions\UnauthorizedException;
 use eZ\Publish\SPI\FieldType\GatewayBasedStorage;
 use eZ\Publish\SPI\FieldType\StorageGateway;
+use eZ\Publish\SPI\Persistence\Content\ContentInfo;
 use eZ\Publish\SPI\Persistence\Content\Field;
 use eZ\Publish\SPI\Persistence\Content\VersionInfo;
 use Netgen\TagsBundle\API\Repository\TagsService;
 use Netgen\TagsBundle\API\Repository\Values\Tags\Tag;
+use Netgen\TagsBundle\Core\Persistence\Legacy\Tags\ExtraLanguages;
 
 use function count;
 
@@ -26,8 +28,17 @@ final class TagsStorage extends GatewayBasedStorage
      */
     private $tagsService;
 
-    public function __construct(StorageGateway $gateway, TagsService $tagsService)
-    {
+    /**
+     * @var \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\ExtraLanguages|null
+     */
+    private $extraLanguages;
+
+    public function __construct(
+        StorageGateway $gateway,
+        TagsService $tagsService,
+        ?ExtraLanguages $extraLanguages = null
+    ) {
+        $this->extraLanguages = $extraLanguages;
         parent::__construct($gateway);
 
         $this->tagsService = $tagsService;
@@ -40,6 +51,8 @@ final class TagsStorage extends GatewayBasedStorage
             $externalData = $field->value->externalData;
             foreach ($externalData as $key => $tag) {
                 if (!isset($tag['id'])) {
+                    $tag = $this->addMainLanguage($tag, $versionInfo->contentInfo);
+
                     try {
                         $createdTag = $this->createTag($tag);
                         $field->value->externalData[$key]['id'] = $createdTag->id;
@@ -77,6 +90,23 @@ final class TagsStorage extends GatewayBasedStorage
     public function getIndexData(VersionInfo $versionInfo, Field $field, array $context): array
     {
         return [];
+    }
+
+    /**
+     * The main language of a tag always has a bit: for a tag typed in another one it is the main language of the content,
+     * which gets the same keyword.
+     */
+    private function addMainLanguage(array $tagData, ContentInfo $contentInfo): array
+    {
+        $languageCode = $tagData['main_language_code'];
+        if ($this->extraLanguages === null || !$this->extraLanguages->isExtra($languageCode)) {
+            return $tagData;
+        }
+
+        $tagData['main_language_code'] = $contentInfo->mainLanguageCode;
+        $tagData['keywords'] += [$contentInfo->mainLanguageCode => $tagData['keywords'][$languageCode]];
+
+        return $tagData;
     }
 
     /**

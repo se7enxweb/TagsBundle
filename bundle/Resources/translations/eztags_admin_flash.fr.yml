@@ -3,6 +3,7 @@ errors.no_selected_tags: 'Vous devez sélectionner au moins un tag.'
 errors.no_translation: "La traduction pour la locale %locale% n'existe pas"
 errors.no_translation_selected: 'Vous devez sélectionner au moins une traduction'
 errors.main_translation: 'Vous ne pouvez pas supprimer la traduction principale'
+errors.not_main_translation: 'Seules les 62 premières langues du site peuvent être la traduction principale, et "%locale%" n''en fait pas partie'
 
 success.tag_added: 'Le nouveau tag "%tagKeyword%" a été créé'
 success.tag_updated: 'Le tag "%tagKeyword%" a été mis à jour'
