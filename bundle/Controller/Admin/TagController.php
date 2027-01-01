@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Netgen\TagsBundle\Controller\Admin;
 
 use Ibexa\Contracts\Core\Repository\ContentTypeService;
+use Ibexa\Contracts\Core\Repository\Exceptions\InvalidArgumentException;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
 use Netgen\TagsBundle\API\Repository\TagsService;
 use Netgen\TagsBundle\API\Repository\Values\Tags\Tag;
@@ -439,12 +440,16 @@ final class TagController extends Controller
             $newMainTranslation = $request->request->get('MainLocale');
 
             if (!in_array($newMainTranslation, $tag->languageCodes, true)) {
-                $this->addFlashMessage('errors', 'no_translation', ['%locale%', $newMainTranslation]);
+                $this->addFlashMessage('errors', 'no_translation', ['%locale%' => $newMainTranslation]);
             } else {
                 $tagUpdateStruct->mainLanguageCode = $newMainTranslation;
-                $this->tagsService->updateTag($tag, $tagUpdateStruct);
 
-                $this->addFlashMessage('success', 'main_translation_set', ['%locale%' => $newMainTranslation]);
+                try {
+                    $this->tagsService->updateTag($tag, $tagUpdateStruct);
+                    $this->addFlashMessage('success', 'main_translation_set', ['%locale%' => $newMainTranslation]);
+                } catch (InvalidArgumentException) {
+                    $this->addFlashMessage('errors', 'not_main_translation', ['%locale%' => $newMainTranslation]);
+                }
             }
         } elseif ($request->request->has('UpdateAlwaysAvailableButton')) {
             $tagUpdateStruct->alwaysAvailable = (bool) $request->request->get('AlwaysAvailable');

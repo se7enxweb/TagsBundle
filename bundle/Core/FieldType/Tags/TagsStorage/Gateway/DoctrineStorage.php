@@ -11,6 +11,7 @@ use Ibexa\Contracts\Core\Persistence\Content\Field;
 use Ibexa\Contracts\Core\Persistence\Content\Language\Handler as LanguageHandler;
 use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
 use Netgen\TagsBundle\Core\FieldType\Tags\TagsStorage\Gateway;
+use Netgen\TagsBundle\Core\Persistence\Legacy\Tags\ExtraLanguages;
 
 use function array_values;
 use function in_array;
@@ -20,6 +21,7 @@ final class DoctrineStorage extends Gateway
     public function __construct(
         private Connection $connection,
         private LanguageHandler $languageHandler,
+        private ?ExtraLanguages $extraLanguages = null,
     ) {}
 
     public function storeFieldData(VersionInfo $versionInfo, Field $field): void
@@ -143,6 +145,18 @@ final class DoctrineStorage extends Gateway
             ->setParameter('objectattribute_id', $fieldId, Types::INTEGER)
             ->setParameter('objectattribute_version', $versionNo, Types::INTEGER)
             ->orderBy('tal.priority', 'ASC');
+
+        if ($this->extraLanguages?->isEnabled() === true) {
+            // A keyword in such a language counts when it is published
+            $query->andWhere(
+                $query->expr()->or(
+                    $query->expr()->neq('k.language_id', ':extra_language_id'),
+                    $query->expr()->eq('k.status', ':published'),
+                ),
+            )
+            ->setParameter('extra_language_id', ExtraLanguages::KEYWORD_LANGUAGE_ID, Types::INTEGER)
+            ->setParameter('published', 1, Types::INTEGER);
+        }
 
         $rows = $query->executeQuery()->fetchAllAssociative();
 
