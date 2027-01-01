@@ -23,6 +23,9 @@ use Netgen\TagsBundle\DependencyInjection\Compiler\DefaultStorageEnginePass;
 use function array_filter;
 use function file_get_contents;
 use function preg_split;
+use function trim;
+
+use const PREG_SPLIT_NO_EMPTY;
 
 /**
  * A Test Factory is used to setup the infrastructure for a tests, based on a
@@ -30,6 +33,8 @@ use function preg_split;
  */
 final class Legacy extends BaseLegacy
 {
+    private const EXTRA_LANGUAGES_STATE = ['name' => 'exp-extra-languages', 'value' => 'enabled'];
+
     /**
      * Initial data for eztags field type.
      *
@@ -103,12 +108,16 @@ final class Legacy extends BaseLegacy
         /** @var \eZ\Publish\Core\Persistence\Legacy\Content\Language\MaskGenerator $languageMaskGenerator */
         $languageMaskGenerator = $this->getServiceContainer()->get('eztags.ezpublish.persistence.legacy.language.mask_generator');
 
+        /** @var \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\ExtraLanguages $extraLanguages */
+        $extraLanguages = $this->getServiceContainer()->get('eztags.test.extra_languages');
+
         $tagsHandler = new Handler(
             new ExceptionConversion(
                 new DoctrineDatabase(
                     $this->getDatabaseConnection(),
                     $languageHandler,
-                    $languageMaskGenerator
+                    $languageMaskGenerator,
+                    $extraLanguages
                 )
             ),
             new Mapper(
@@ -124,6 +133,34 @@ final class Legacy extends BaseLegacy
         );
     }
 
+    /**
+     * Switches languages without a bit on, as Exponential does. Nothing may have asked for languages before.
+     *
+     * @param array<string, int> $languages ids by code
+     */
+    public function enableExtraLanguages(array $languages): void
+    {
+        $connection = $this->getDatabaseConnection();
+        // Up to kernel 1.3.50 only Exponential makes this table
+        if ($connection->getSchemaManager()->tablesExist(['exp_language'])) {
+            foreach ($languages as $languageCode => $id) {
+                $connection->insert('exp_language', ['id' => $id, 'locale' => $languageCode, 'name' => $languageCode]);
+            }
+        }
+
+        $connection->insert('ezsite_data', self::EXTRA_LANGUAGES_STATE);
+    }
+
+    public function disableExtraLanguages(): void
+    {
+        $connection = $this->getDatabaseConnection();
+        if ($connection->getSchemaManager()->tablesExist(['exp_language'])) {
+            $connection->executeStatement('DELETE FROM exp_language');
+        }
+
+        $connection->delete('ezsite_data', self::EXTRA_LANGUAGES_STATE);
+    }
+
     public function insertData(): void
     {
         parent::insertData();
@@ -136,6 +173,17 @@ final class Legacy extends BaseLegacy
         $this->execPostInsertStatements();
     }
 
+    public function getDatabaseConnection(): Connection
+    {
+        if (null === $this->connection) {
+            /** @var \Doctrine\DBAL\Connection $connection */
+            $connection = $this->getServiceContainer()->get('ezpublish.persistence.connection');
+            $this->connection = $connection;
+        }
+
+        return $this->connection;
+    }
+
     protected function execPostInsertStatements(): void
     {
         if (self::$db !== 'pgsql') {
@@ -145,7 +193,7 @@ final class Legacy extends BaseLegacy
         $setValPath = __DIR__ . '/../../../_fixtures/schema/setval.postgresql.sql';
 
         /** @var array $queries */
-        $queries = preg_split('(;\\s*$)m', (string) file_get_contents($setValPath));
+        $queries = preg_split('(;\\s*$)m', trim((string) file_get_contents($setValPath)), -1, PREG_SPLIT_NO_EMPTY);
 
         foreach ($queries as $query) {
             $this->getDatabaseConnection()->exec($query);
@@ -185,16 +233,5 @@ final class Legacy extends BaseLegacy
         $queries = preg_split('(;\\s*$)m', (string) file_get_contents($tagsSchemaPath));
 
         return array_filter($queries);
-    }
-
-    private function getDatabaseConnection(): Connection
-    {
-        if (null === $this->connection) {
-            /** @var \Doctrine\DBAL\Connection $connection */
-            $connection = $this->getServiceContainer()->get('ezpublish.persistence.connection');
-            $this->connection = $connection;
-        }
-
-        return $this->connection;
     }
 }
