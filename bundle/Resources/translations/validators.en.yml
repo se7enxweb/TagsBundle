@@ -3,5 +3,6 @@ eztags.tag.synonym: 'Selected tag can not be a synonym.'
 eztags.tag.invalid_tag: 'Tag is invalid.'
 
 eztags.language.no_language: 'Language code %languageCode% does not exist.'
+eztags.language.not_main_language: 'Only the first 62 languages of the website can be the main language of a tag. Add %languageCode% as a translation.'
 
 eztags.remote_id.remote_id_exists: 'Tag with remote ID "%remoteId%" already exists.'

@@ -11,6 +11,7 @@ services:
         arguments:
             - "@ezpublish.api.service.language"
             - "@ezpublish.config.resolver"
+            - "@eztags.extra_languages"
         tags:
             - { name: form.type }
 

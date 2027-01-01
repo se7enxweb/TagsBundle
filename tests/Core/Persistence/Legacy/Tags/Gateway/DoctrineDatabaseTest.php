@@ -56,7 +56,7 @@ final class DoctrineDatabaseTest extends TestCase
         $dbConnection = $this->getDatabaseConnection();
 
         /** @var array $queries */
-        $queries = preg_split('(;\\s*$)m', (string) file_get_contents(__DIR__ . '/../../../../../schema/_fixtures/setval.postgresql.sql'));
+        $queries = preg_split('(;\\s*$)m', (string) file_get_contents(__DIR__ . '/../../../../../_fixtures/schema/setval.postgresql.sql'));
         $queries = array_filter($queries);
         foreach ($queries as $query) {
             $dbConnection->exec($query);
@@ -480,6 +480,29 @@ final class DoctrineDatabaseTest extends TestCase
     }
 
     /**
+     * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getTagsByKeyword
+     * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getTagsByKeywordCount
+     */
+    public function testKeywordInAnotherLanguageIsCountedAsItIsListed(): void
+    {
+        $this->tagsGateway->create(
+            new CreateStruct(
+                [
+                    'mainLanguageCode' => 'eng-GB',
+                    'keywords' => ['eng-GB' => 'always there'],
+                    'remoteId' => 'always-there',
+                    'alwaysAvailable' => true,
+                ]
+            )
+        );
+
+        self::assertCount(1, $this->tagsGateway->getTagsByKeyword('always there', 'ger-DE'));
+        self::assertSame(1, $this->tagsGateway->getTagsByKeywordCount('always there', 'ger-DE'));
+        self::assertCount(0, $this->tagsGateway->getTagsByKeyword('always there', 'ger-DE', false));
+        self::assertSame(0, $this->tagsGateway->getTagsByKeywordCount('always there', 'ger-DE', false));
+    }
+
+    /**
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::createTagFindQuery
      * @covers \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway\DoctrineDatabase::getSynonyms
      */
@@ -768,6 +791,7 @@ final class DoctrineDatabaseTest extends TestCase
                 ->from('eztags_attribute_link')
                 ->where($query->expr()->in('id', [':id']))
                 ->setParameter('id', [1284, 1285, 1286, 1287], Connection::PARAM_INT_ARRAY)
+                ->orderBy('id')
         );
     }
 
@@ -804,6 +828,7 @@ final class DoctrineDatabaseTest extends TestCase
                 ->from('eztags')
                 ->where($query->expr()->in('id', [':id']))
                 ->setParameter('id', [7, 13, 14, 27, 40, 53, 54, 55], Connection::PARAM_INT_ARRAY)
+                ->orderBy('id')
         );
     }
 
