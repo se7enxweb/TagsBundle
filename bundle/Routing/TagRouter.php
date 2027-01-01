@@ -27,8 +27,9 @@ use Symfony\Component\Routing\RouteCollection;
 use function is_object;
 use function mb_strlen;
 use function mb_substr;
-use function mb_trim;
+use function strlen;
 use function strncmp;
+use function trim;
 use function urldecode;
 
 final class TagRouter implements ChainedRouterInterface, RequestMatcherInterface
@@ -47,7 +48,7 @@ final class TagRouter implements ChainedRouterInterface, RequestMatcherInterface
         TagUrlGenerator $generator,
         ConfigResolverInterface $configResolver,
         ?RequestContext $requestContext = null,
-        ?LoggerInterface $logger = null,
+        ?LoggerInterface $logger = null
     ) {
         $this->tagsService = $tagsService;
         $this->generator = $generator;
@@ -64,12 +65,12 @@ final class TagRouter implements ChainedRouterInterface, RequestMatcherInterface
         $requestedPath = urldecode($request->attributes->get('semanticPathinfo', $request->getPathInfo()));
         $pathPrefix = $this->generator->getPathPrefix();
 
-        if (strncmp($requestedPath, $pathPrefix, mb_strlen($pathPrefix)) !== 0) {
+        if (strncmp($requestedPath, $pathPrefix, strlen($pathPrefix)) !== 0) {
             throw new ResourceNotFoundException('Route not found');
         }
 
         $requestedPath = $this->removePathPrefix($requestedPath, $pathPrefix);
-        $requestedPath = mb_trim($requestedPath, '/');
+        $requestedPath = trim($requestedPath, '/');
 
         if ($requestedPath === '') {
             throw new ResourceNotFoundException('Route not found');
@@ -199,7 +200,7 @@ final class TagRouter implements ChainedRouterInterface, RequestMatcherInterface
      */
     private function removePathPrefix(string $path, string $prefix): string
     {
-        if ($prefix !== '/' && strncmp($path, $prefix, mb_strlen($prefix)) === 0) {
+        if ($prefix !== '/' && strncmp($path, $prefix, strlen($prefix)) === 0) {
             $path = mb_substr($path, mb_strlen($prefix));
         }
 

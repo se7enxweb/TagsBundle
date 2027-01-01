@@ -28,7 +28,8 @@ return (new PhpCsFixer\Config())
         'phpdoc_no_alias_tag' => false,
         'phpdoc_types_order' => ['null_adjustment' => 'always_last', 'sort_algorithm' => 'none'],
         'single_line_comment_style' => false,
-        'trailing_comma_in_multiline' => ['elements' => ['arrays', 'arguments', 'match', 'parameters']],
+        // PHP 7.4 reads no comma after the last parameter
+        'trailing_comma_in_multiline' => ['elements' => ['arrays', 'arguments']],
         'yoda_style' => false,
 
         // Additional rules
@@ -40,7 +41,8 @@ return (new PhpCsFixer\Config())
             'import_functions' => true,
         ],
         'heredoc_indentation' => ['indentation' => 'same_as_start'],
-        'mb_str_functions' => true,
+        // mb_trim() and others came with PHP 8.4, this line starts with 7.4
+        'mb_str_functions' => false,
         'native_constant_invocation' => true,
         'nullable_type_declaration_for_default_null_value' => true,
         'static_lambda' => true,

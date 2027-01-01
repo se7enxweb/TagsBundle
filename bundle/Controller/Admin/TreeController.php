@@ -39,7 +39,7 @@ final class TreeController extends Controller
         TagsService $tagsService,
         TranslatorInterface $translator,
         RouterInterface $router,
-        ConfigResolverInterface $configResolver,
+        ConfigResolverInterface $configResolver
     ) {
         $this->tagsService = $tagsService;
         $this->translator = $translator;
