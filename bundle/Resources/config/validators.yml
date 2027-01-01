@@ -34,6 +34,7 @@ services:
         # public: false
         arguments:
             - "@ezpublish.api.service.language"
+            - "@eztags.extra_languages"
         tags:
             - { name: validator.constraint_validator, alias: eztags_language }
 

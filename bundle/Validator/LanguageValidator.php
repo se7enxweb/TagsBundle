@@ -4,6 +4,7 @@ namespace Netgen\TagsBundle\Validator;
 
 use eZ\Publish\API\Repository\Exceptions\NotFoundException;
 use eZ\Publish\API\Repository\LanguageService;
+use Netgen\TagsBundle\Core\Persistence\Legacy\Tags\ExtraLanguages;
 use Netgen\TagsBundle\Validator\Constraints\Language;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\ConstraintValidator;
@@ -17,12 +18,21 @@ class LanguageValidator extends ConstraintValidator
     protected $languageService;
 
     /**
+     * @var \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\ExtraLanguages|null
+     */
+    private $extraLanguages;
+
+    /**
      * LanguageValidator constructor.
      *
      * @param \eZ\Publish\API\Repository\LanguageService $languageService
+     * @param \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\ExtraLanguages|null $extraLanguages
      */
-    public function __construct(LanguageService $languageService)
-    {
+    public function __construct(
+        LanguageService $languageService,
+        ExtraLanguages $extraLanguages = null
+    ) {
+        $this->extraLanguages = $extraLanguages;
         $this->languageService = $languageService;
     }
 
@@ -51,6 +61,14 @@ class LanguageValidator extends ConstraintValidator
             $this->languageService->loadLanguage($value);
         } catch (NotFoundException $e) {
             $this->context->buildViolation($constraint->message)
+                ->setParameter('%languageCode%', $value)
+                ->addViolation();
+
+            return;
+        }
+
+        if ($this->extraLanguages !== null && $this->extraLanguages->isExtra($value)) {
+            $this->context->buildViolation($constraint->notMainMessage)
                 ->setParameter('%languageCode%', $value)
                 ->addViolation();
         }

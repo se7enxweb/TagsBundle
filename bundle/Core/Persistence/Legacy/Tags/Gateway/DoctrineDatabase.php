@@ -6,6 +6,7 @@ use eZ\Publish\Core\Base\Exceptions\NotFoundException;
 use eZ\Publish\Core\Persistence\Database\DatabaseHandler;
 use eZ\Publish\Core\Persistence\Legacy\Content\Language\MaskGenerator as LanguageMaskGenerator;
 use eZ\Publish\SPI\Persistence\Content\Language\Handler as LanguageHandler;
+use Netgen\TagsBundle\Core\Persistence\Legacy\Tags\ExtraLanguages;
 use Netgen\TagsBundle\Core\Persistence\Legacy\Tags\Gateway;
 use Netgen\TagsBundle\SPI\Persistence\Tags\CreateStruct;
 use Netgen\TagsBundle\SPI\Persistence\Tags\SynonymCreateStruct;
@@ -36,17 +37,28 @@ class DoctrineDatabase extends Gateway
     protected $languageMaskGenerator;
 
     /**
+     * @var \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\ExtraLanguages
+     */
+    private $extraLanguages;
+
+    /**
      * Constructor.
      *
      * @param \eZ\Publish\Core\Persistence\Database\DatabaseHandler $handler
      * @param \eZ\Publish\SPI\Persistence\Content\Language\Handler $languageHandler
      * @param \eZ\Publish\Core\Persistence\Legacy\Content\Language\MaskGenerator $languageMaskGenerator
+     * @param \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\ExtraLanguages|null $extraLanguages
      */
-    public function __construct(DatabaseHandler $handler, LanguageHandler $languageHandler, LanguageMaskGenerator $languageMaskGenerator)
-    {
+    public function __construct(
+        DatabaseHandler $handler,
+        LanguageHandler $languageHandler,
+        LanguageMaskGenerator $languageMaskGenerator,
+        ExtraLanguages $extraLanguages = null
+    ) {
         $this->handler = $handler;
         $this->languageHandler = $languageHandler;
         $this->languageMaskGenerator = $languageMaskGenerator;
+        $this->extraLanguages = $extraLanguages ?? new ExtraLanguages($languageHandler);
     }
 
     /**
@@ -75,7 +87,7 @@ class DoctrineDatabase extends Gateway
         $statement->execute();
 
         if ($row = $statement->fetch(PDO::FETCH_ASSOC)) {
-            return $row;
+            return $this->addExtraLanguages([$row])[0];
         }
 
         throw new NotFoundException('tag', $tagId);
@@ -107,7 +119,7 @@ class DoctrineDatabase extends Gateway
         $statement->execute();
 
         if ($row = $statement->fetch(PDO::FETCH_ASSOC)) {
-            return $row;
+            return $this->addExtraLanguages([$row])[0];
         }
 
         throw new NotFoundException('tag', $remoteId);
@@ -135,7 +147,7 @@ class DoctrineDatabase extends Gateway
         $statement = $query->prepare();
         $statement->execute();
 
-        return $statement->fetchAll(PDO::FETCH_ASSOC);
+        return $this->addExtraLanguages($statement->fetchAll(PDO::FETCH_ASSOC));
     }
 
     /**
@@ -160,7 +172,7 @@ class DoctrineDatabase extends Gateway
         $statement = $query->prepare();
         $statement->execute();
 
-        return $statement->fetchAll(PDO::FETCH_ASSOC);
+        return $this->addExtraLanguages($statement->fetchAll(PDO::FETCH_ASSOC));
     }
 
     /**
@@ -190,7 +202,7 @@ class DoctrineDatabase extends Gateway
         $statement = $query->prepare();
         $statement->execute();
 
-        return $statement->fetchAll(PDO::FETCH_ASSOC);
+        return $this->addExtraLanguages($statement->fetchAll(PDO::FETCH_ASSOC));
     }
 
     /**
@@ -251,7 +263,7 @@ class DoctrineDatabase extends Gateway
         $statement = $query->prepare();
         $statement->execute();
 
-        return $statement->fetchAll(PDO::FETCH_ASSOC);
+        return $this->addExtraLanguages($statement->fetchAll(PDO::FETCH_ASSOC));
     }
 
     /**
@@ -344,7 +356,7 @@ class DoctrineDatabase extends Gateway
         $statement = $query->prepare();
         $statement->execute();
 
-        return $statement->fetchAll(PDO::FETCH_ASSOC);
+        return $this->addExtraLanguages($statement->fetchAll(PDO::FETCH_ASSOC));
     }
 
     /**
@@ -428,7 +440,7 @@ class DoctrineDatabase extends Gateway
         $statement = $query->prepare();
         $statement->execute();
 
-        return $statement->fetchAll(PDO::FETCH_ASSOC);
+        return $this->addExtraLanguages($statement->fetchAll(PDO::FETCH_ASSOC));
     }
 
     /**
@@ -501,6 +513,8 @@ class DoctrineDatabase extends Gateway
      */
     public function create(CreateStruct $createStruct, array $parentTag = null)
     {
+        $this->extraLanguages->requireMainLanguage($createStruct->mainLanguageCode);
+
         $query = $this->handler->createInsertQuery();
         $query
             ->insertInto($this->handler->quoteTable('eztags'))
@@ -587,6 +601,8 @@ class DoctrineDatabase extends Gateway
      */
     public function update(UpdateStruct $updateStruct, $tagId)
     {
+        $this->extraLanguages->requireMainLanguage($updateStruct->mainLanguageCode ?? '');
+
         $query = $this->handler->createUpdateQuery();
         $query
             ->update($this->handler->quoteTable('eztags'))
@@ -637,6 +653,22 @@ class DoctrineDatabase extends Gateway
                 )
             );
 
+        if ($this->extraLanguages->isEnabled()) {
+            // The new data names the published keywords in extra languages. Others of language id 0 are not ours to remove
+            $query->where(
+                $query->expr->lOr(
+                    $query->expr->neq(
+                        $this->handler->quoteColumn('language_id'),
+                        $query->bindValue(ExtraLanguages::KEYWORD_LANGUAGE_ID, null, PDO::PARAM_INT)
+                    ),
+                    $query->expr->in(
+                        $this->handler->quoteColumn('locale'),
+                        array_keys(($updateStruct->keywords ?? []) + ($this->findExtraLanguages([$tagId])[$tagId] ?? []))
+                    )
+                )
+            );
+        }
+
         $query->prepare()->execute();
 
         $this->insertTagKeywords(
@@ -657,6 +689,8 @@ class DoctrineDatabase extends Gateway
      */
     public function createSynonym(SynonymCreateStruct $createStruct, array $tag)
     {
+        $this->extraLanguages->requireMainLanguage($createStruct->mainLanguageCode);
+
         $query = $this->handler->createInsertQuery();
         $query
             ->insertInto($this->handler->quoteTable('eztags'))
@@ -1282,9 +1316,10 @@ class DoctrineDatabase extends Gateway
                 )->set(
                     $this->handler->quoteColumn('language_id'),
                     $query->bindValue(
-                        $this->languageHandler->loadByLanguageCode(
-                            $languageCode
-                        )->id + (int) ($languageCode === $mainLanguageCode && $alwaysAvailable),
+                        $this->extraLanguages->getKeywordLanguageId(
+                            $languageCode,
+                            $languageCode === $mainLanguageCode && $alwaysAvailable
+                        ),
                         null,
                         PDO::PARAM_INT
                     )
@@ -1332,7 +1367,10 @@ class DoctrineDatabase extends Gateway
         $languages = [];
 
         foreach ($keywords as $languageCode => $keyword) {
-            $languages[$languageCode] = true;
+            // A language without a bit must not get into the mask, where its id would mean other languages
+            if (!$this->extraLanguages->isExtra($languageCode)) {
+                $languages[$languageCode] = true;
+            }
         }
 
         if ($alwaysAvailable) {
@@ -1340,5 +1378,59 @@ class DoctrineDatabase extends Gateway
         }
 
         return $this->languageMaskGenerator->generateLanguageMask($languages);
+    }
+
+    /**
+     * Adds the ids of the languages that the mask of a tag cannot name, as "extra_language_ids".
+     *
+     * @param array<int, array<string, mixed>> $rows with the id of the tag
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function addExtraLanguages(array $rows): array
+    {
+        if (count($rows) === 0 || !$this->extraLanguages->isEnabled()) {
+            return $rows;
+        }
+
+        $languageIds = $this->findExtraLanguages(array_values(array_unique(array_map('intval', array_column($rows, 'eztags_id') ?: array_column($rows, 'id')))));
+        foreach ($rows as $key => $row) {
+            $rows[$key]['extra_language_ids'] = array_values($languageIds[(int) ($row['eztags_id'] ?? $row['id'])] ?? []);
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @param int[] $tagIds
+     *
+     * @return array<int, array<string, int>> ids of the languages by tag id and language code
+     */
+    private function findExtraLanguages(array $tagIds): array
+    {
+        $query = $this->handler->createSelectQuery();
+        $query
+            ->select($this->handler->quoteColumn('keyword_id'), $this->handler->quoteColumn('locale'))
+            ->from($this->handler->quoteTable('eztags_keyword'))
+            ->where(
+                $query->expr->lAnd(
+                    $query->expr->in($this->handler->quoteColumn('keyword_id'), $tagIds),
+                    $query->expr->eq(
+                        $this->handler->quoteColumn('language_id'),
+                        $query->bindValue(ExtraLanguages::KEYWORD_LANGUAGE_ID, null, PDO::PARAM_INT)
+                    ),
+                    $query->expr->eq(
+                        $this->handler->quoteColumn('status'),
+                        $query->bindValue(1, null, PDO::PARAM_INT)
+                    )
+                )
+            )
+            ->orderBy($this->handler->quoteColumn('keyword_id'))
+            ->orderBy($this->handler->quoteColumn('locale'));
+
+        $statement = $query->prepare();
+        $statement->execute();
+
+        return $this->extraLanguages->groupByTag($statement->fetchAll(PDO::FETCH_ASSOC));
     }
 }

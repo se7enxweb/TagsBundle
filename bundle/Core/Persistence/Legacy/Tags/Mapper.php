@@ -55,7 +55,7 @@ class Mapper
         $tagInfo->remoteId = $row['remote_id'];
         $tagInfo->alwaysAvailable = ((int) $row['language_mask'] & 1) ? true : false;
         $tagInfo->mainLanguageCode = $this->languageHandler->load($row['main_language_id'])->languageCode;
-        $tagInfo->languageIds = $this->languageMaskGenerator->extractLanguageIdsFromMask((int) $row['language_mask']);
+        $tagInfo->languageIds = $this->extractLanguageIds($row);
 
         return $tagInfo;
     }
@@ -84,7 +84,7 @@ class Mapper
                 $tag->remoteId = $row['eztags_remote_id'];
                 $tag->alwaysAvailable = ((int) $row['eztags_language_mask'] & 1) ? true : false;
                 $tag->mainLanguageCode = $this->languageHandler->load($row['eztags_main_language_id'])->languageCode;
-                $tag->languageIds = $this->languageMaskGenerator->extractLanguageIdsFromMask((int) $row['eztags_language_mask']);
+                $tag->languageIds = $this->extractLanguageIds($row);
                 $tagList[$tagId] = $tag;
             }
 
@@ -94,5 +94,16 @@ class Mapper
         }
 
         return array_values($tagList);
+    }
+
+    /**
+     * @return int[] those in the mask, and the extra ones that the gateway has found besides
+     */
+    private function extractLanguageIds(array $row): array
+    {
+        return array_merge(
+            $this->languageMaskGenerator->extractLanguageIdsFromMask((int) ($row['eztags_language_mask'] ?? $row['language_mask'])),
+            $row['extra_language_ids'] ?? []
+        );
     }
 }
