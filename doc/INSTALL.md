@@ -57,7 +57,10 @@ PostgreSQL variant of the above schema file is also available at `vendor/netgen/
 
 ### Update Anonymous Role permissions
 
-Give 'Read' permisions to the 'Tags' module for the `Anonymous` role.
+Give the `Anonymous` role two permissions of the 'Tags' module:
+
+* 'Read': without it, the field value is **empty**
+* 'View': without it, the pages of the tags ask visitors to sign in
 
 ### Clear the caches
 
