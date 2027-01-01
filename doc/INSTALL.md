@@ -44,7 +44,10 @@ or `vendor/se7enxweb/tagsbundle/bundle/Resources/sql/postgresql/schema.sql`
 
 ### Update Anonymous Role permissions
 
-Give 'Read' permissions to the 'Tags' module for the `Anonymous` role otherwise the field value is **empty**
+Give the `Anonymous` role two permissions of the 'Tags' module:
+
+* 'Read': without it, the field value is **empty**
+* 'View': without it, the pages of the tags ask visitors to sign in
 
 ### Clear the caches
 
