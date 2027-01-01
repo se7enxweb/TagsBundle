@@ -13,7 +13,7 @@ use Doctrine\DBAL\Connection;
 final class RecordingConnection extends Connection
 {
     /** @var array<int, array{string, array<int|string, mixed>}> */
-    public array $statements = [];
+    public $statements = [];
 
     public function prepare($sql)
     {
