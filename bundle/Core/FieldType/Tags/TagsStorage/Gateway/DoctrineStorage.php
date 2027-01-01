@@ -7,6 +7,7 @@ use eZ\Publish\SPI\Persistence\Content\Field;
 use eZ\Publish\SPI\Persistence\Content\Language\Handler as LanguageHandler;
 use eZ\Publish\SPI\Persistence\Content\VersionInfo;
 use Netgen\TagsBundle\Core\FieldType\Tags\TagsStorage\Gateway;
+use Netgen\TagsBundle\Core\Persistence\Legacy\Tags\ExtraLanguages;
 use PDO;
 
 class DoctrineStorage extends Gateway
@@ -26,13 +27,23 @@ class DoctrineStorage extends Gateway
     protected $languageHandler;
 
     /**
+     * @var \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\ExtraLanguages|null
+     */
+    private $extraLanguages;
+
+    /**
      * Constructor.
      *
      * @param \Doctrine\DBAL\Connection $connection
      * @param \eZ\Publish\SPI\Persistence\Content\Language\Handler $languageHandler
+     * @param \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\ExtraLanguages|null $extraLanguages
      */
-    public function __construct(Connection $connection, LanguageHandler $languageHandler)
-    {
+    public function __construct(
+        Connection $connection,
+        LanguageHandler $languageHandler,
+        ExtraLanguages $extraLanguages = null
+    ) {
+        $this->extraLanguages = $extraLanguages;
         $this->connection = $connection;
         $this->languageHandler = $languageHandler;
     }
@@ -160,6 +171,18 @@ class DoctrineStorage extends Gateway
             ->setParameter(':objectattribute_id', $fieldId, PDO::PARAM_INT)
             ->setParameter(':objectattribute_version', $versionNo, PDO::PARAM_INT)
             ->orderBy($this->connection->quoteIdentifier('tal.priority'), 'ASC');
+
+        if ($this->extraLanguages !== null && $this->extraLanguages->isEnabled()) {
+            // A keyword in such a language counts when it is published
+            $query->andWhere(
+                $query->expr()->orX(
+                    $query->expr()->neq('k.language_id', ':extra_language_id'),
+                    $query->expr()->eq('k.status', ':published')
+                )
+            )
+            ->setParameter(':extra_language_id', ExtraLanguages::KEYWORD_LANGUAGE_ID, PDO::PARAM_INT)
+            ->setParameter(':published', 1, PDO::PARAM_INT);
+        }
 
         $statement = $query->execute();
 

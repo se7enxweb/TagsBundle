@@ -4,6 +4,7 @@ namespace Netgen\TagsBundle\Form\Type;
 
 use eZ\Publish\API\Repository\LanguageService;
 use Netgen\TagsBundle\API\Repository\Values\Tags\Tag;
+use Netgen\TagsBundle\Core\Persistence\Legacy\Tags\ExtraLanguages;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\Form\FormView;
@@ -23,12 +24,21 @@ class TranslationListType extends AbstractType
     protected $languages;
 
     /**
+     * @var \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\ExtraLanguages|null
+     */
+    private $extraLanguages;
+
+    /**
      * LanguageSelectType constructor.
      *
      * @param \eZ\Publish\API\Repository\LanguageService $languageService
+     * @param \Netgen\TagsBundle\Core\Persistence\Legacy\Tags\ExtraLanguages|null $extraLanguages
      */
-    public function __construct(LanguageService $languageService)
-    {
+    public function __construct(
+        LanguageService $languageService,
+        ExtraLanguages $extraLanguages = null
+    ) {
+        $this->extraLanguages = $extraLanguages;
         $this->languageService = $languageService;
     }
 
@@ -67,23 +77,33 @@ class TranslationListType extends AbstractType
             }
         }
 
+        // The main language of a new tag always has a bit
+        $mainChoices = array_filter(
+            $choices,
+            function (string $languageCode): bool {
+                return $this->extraLanguages === null || !$this->extraLanguages->isExtra($languageCode);
+            }
+        );
+
         $resolver
             ->setRequired('tag')
             ->setAllowedTypes('tag', [Tag::class, 'null'])
             ->setDefaults(
                 [
                     'tag' => null,
-                    'choices' => $choices,
+                    'choices' => static function (Options $options) use ($choices, $mainChoices): array {
+                        return $options['tag'] instanceof Tag ? $choices : $mainChoices;
+                    },
                     'choices_as_values' => true,
                     'expanded' => true,
                     'multiple' => false,
                     'label' => false,
-                    'data' => function (Options $options) {
+                    'data' => function (Options $options) use ($mainChoices) {
                         if ($options['tag'] instanceof Tag) {
                             return $options['tag']->mainLanguageCode;
                         }
 
-                        return isset($this->languages[0]) ? $this->languages[0] : null;
+                        return in_array($this->languages[0] ?? null, $mainChoices, true) ? $this->languages[0] : (array_values($mainChoices)[0] ?? null);
                     },
                     'preferred_choices' => static function (Options $options) {
                         if ($options['tag'] instanceof Tag) {

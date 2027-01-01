@@ -12,6 +12,7 @@ services:
         # public: false
         arguments:
             - "@ezpublish.api.service.language"
+            - "@eztags.extra_languages"
         calls:
             - [setLanguages, [$languages$]]
         tags:

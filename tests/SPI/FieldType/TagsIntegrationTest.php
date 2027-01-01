@@ -3,6 +3,7 @@
 namespace Netgen\TagsBundle\Tests\SPI\FieldType;
 
 use eZ\Publish\Core\FieldType\FieldSettings;
+use eZ\Publish\SPI\Persistence\Content;
 use eZ\Publish\SPI\Persistence\Content\Field;
 use eZ\Publish\SPI\Persistence\Content\FieldTypeConstraints;
 use eZ\Publish\SPI\Persistence\Content\FieldValue;
@@ -13,6 +14,8 @@ use Netgen\TagsBundle\Core\FieldType\Tags\TagsStorage\Gateway\DoctrineStorage as
 use Netgen\TagsBundle\Core\FieldType\Tags\Type as TagsType;
 use Netgen\TagsBundle\Core\Persistence\Legacy\Content\FieldValue\Converter\Tags as TagsConverter;
 use Netgen\TagsBundle\Tests\Core\Persistence\Legacy\Content\LanguageHandlerMock;
+
+use function usort;
 
 /**
  * Integration test for legacy storage field types.
@@ -261,6 +264,14 @@ class TagsIntegrationTest extends BaseIntegrationTest
     }
 
     /**
+     * @depends testCreateContent
+     */
+    public function testLoadField(): Content
+    {
+        return self::sortFields(parent::testLoadField());
+    }
+
+    /**
      * Returns a hash version of tag for tests.
      *
      * @return array
@@ -302,5 +313,26 @@ class TagsIntegrationTest extends BaseIntegrationTest
             'main_language_code' => 'eng-GB',
             'language_codes' => ['eng-GB'],
         ];
+    }
+
+    /**
+     * @param mixed $contentId
+     * @param mixed $contentVersion
+     */
+    protected function updateContent($contentId, $contentVersion, Field $field): Content
+    {
+        return self::sortFields(parent::updateContent($contentId, $contentVersion, $field));
+    }
+
+    /**
+     * The tests take a field by its position, and the core reads the fields in the order the database gives them.
+     */
+    private static function sortFields(Content $content): Content
+    {
+        usort($content->fields, static function (Field $one, Field $other): int {
+            return [$one->languageCode, $one->fieldDefinitionId] <=> [$other->languageCode, $other->fieldDefinitionId];
+        });
+
+        return $content;
     }
 }

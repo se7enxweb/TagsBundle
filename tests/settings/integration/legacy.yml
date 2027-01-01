@@ -12,3 +12,11 @@ services:
     eztags.field_type.eztags.nameable:
         class: Netgen\TagsBundle\Core\FieldType\Tags\NameableField
         public: false
+
+    eztags.test.service:
+        alias: eztags.api.service.tags
+        public: true
+
+    eztags.test.extra_languages:
+        alias: eztags.extra_languages
+        public: true

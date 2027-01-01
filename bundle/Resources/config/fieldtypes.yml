@@ -18,6 +18,7 @@ services:
         arguments:
             - "@eztags.field_type.eztags.storage_gateway"
             - "@eztags.api.service.tags"
+            - "@eztags.extra_languages"
         tags:
             - {name: ezpublish.fieldType.externalStorageHandler, alias: eztags}
 
