@@ -18,6 +18,7 @@ use Symfony\Component\Yaml\Yaml;
 use function call_user_func_array;
 use function class_exists;
 use function dirname;
+use function interface_exists;
 
 final class ExtraLanguagesGuardTest extends TestCase
 {
@@ -118,7 +119,8 @@ final class ExtraLanguagesGuardTest extends TestCase
     }
 
     /**
-     * The guard of the core, on a database in which Exponential has noted this state.
+     * The guard of the core, on a database in which Exponential has noted this state. Up to kernel 1.3.50 it reads the
+     * database itself.
      */
     private function createGuard(?string $state): ExtraLanguagesGuard
     {
@@ -126,12 +128,19 @@ final class ExtraLanguagesGuardTest extends TestCase
             self::markTestSkipped('The installed core has no guard for more than 62 languages.');
         }
 
-        $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
-        $connection->executeStatement('CREATE TABLE ezsite_data (name VARCHAR(60) NOT NULL, value TEXT NOT NULL)');
-        if ($state !== null) {
-            $connection->insert('ezsite_data', ['name' => 'exp-extra-languages', 'value' => $state]);
+        /** @var class-string $siteData */
+        $siteData = 'eZ\Publish\Core\Persistence\Legacy\SharedDatabase\SiteData';
+        if (interface_exists($siteData)) {
+            $source = $this->createMock($siteData);
+            $source->method('getValue')->with('exp-extra-languages')->willReturn($state);
+        } else {
+            $source = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+            $source->executeStatement('CREATE TABLE ezsite_data (name VARCHAR(60) NOT NULL, value TEXT NOT NULL)');
+            if ($state !== null) {
+                $source->insert('ezsite_data', ['name' => 'exp-extra-languages', 'value' => $state]);
+            }
         }
 
-        return new ExtraLanguagesGuard($connection);
+        return (new ReflectionClass(ExtraLanguagesGuard::class))->newInstance($source);
     }
 }

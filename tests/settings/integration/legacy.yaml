@@ -23,3 +23,11 @@ services:
     eztags.ezpublish.persistence.legacy.language.mask_generator:
         alias: ezpublish.persistence.legacy.language.mask_generator
         public: true
+
+    eztags.test.service:
+        alias: eztags.api.service.tags
+        public: true
+
+    eztags.test.extra_languages:
+        alias: eztags.extra_languages
+        public: true
