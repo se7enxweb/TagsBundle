@@ -6,11 +6,13 @@ namespace Netgen\TagsBundle\Core\FieldType\Tags;
 
 use Ibexa\Contracts\Core\FieldType\GatewayBasedStorage;
 use Ibexa\Contracts\Core\FieldType\StorageGateway;
+use Ibexa\Contracts\Core\Persistence\Content\ContentInfo;
 use Ibexa\Contracts\Core\Persistence\Content\Field;
 use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
 use Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException;
 use Netgen\TagsBundle\API\Repository\TagsService;
 use Netgen\TagsBundle\API\Repository\Values\Tags\Tag;
+use Netgen\TagsBundle\Core\Persistence\Legacy\Tags\ExtraLanguages;
 
 use function count;
 
@@ -23,9 +25,12 @@ final class TagsStorage extends GatewayBasedStorage
 {
     private TagsService $tagsService;
 
-    public function __construct(StorageGateway $gateway, TagsService $tagsService)
+    private ?ExtraLanguages $extraLanguages;
+
+    public function __construct(StorageGateway $gateway, TagsService $tagsService, ?ExtraLanguages $extraLanguages = null)
     {
         $this->tagsService = $tagsService;
+        $this->extraLanguages = $extraLanguages;
         parent::__construct($gateway);
     }
 
@@ -36,6 +41,7 @@ final class TagsStorage extends GatewayBasedStorage
             $externalData = $field->value->externalData;
             foreach ($externalData as $key => $tag) {
                 if (!isset($tag['id'])) {
+                    $tag = $this->addMainLanguage($tag, $versionInfo->contentInfo);
                     $existingTagData = $this->gateway->loadTagData(
                         $tag['parent_id'],
                         $tag['keywords'][$tag['main_language_code']],
@@ -85,6 +91,23 @@ final class TagsStorage extends GatewayBasedStorage
     public function getIndexData(VersionInfo $versionInfo, Field $field, array $context): array
     {
         return [];
+    }
+
+    /**
+     * The main language of a tag always has a bit: for a tag typed in another one it is the main language of the content,
+     * which gets the same keyword.
+     */
+    private function addMainLanguage(array $tagData, ContentInfo $contentInfo): array
+    {
+        $languageCode = $tagData['main_language_code'];
+        if ($this->extraLanguages === null || !$this->extraLanguages->isExtra($languageCode)) {
+            return $tagData;
+        }
+
+        $tagData['main_language_code'] = $contentInfo->mainLanguageCode;
+        $tagData['keywords'] += [$contentInfo->mainLanguageCode => $tagData['keywords'][$languageCode]];
+
+        return $tagData;
     }
 
     /**
