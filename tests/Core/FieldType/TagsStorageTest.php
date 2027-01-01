@@ -94,7 +94,7 @@ final class TagsStorageTest extends TestCase
         $versionInfo = new VersionInfo(
             ['versionNo' => 1, 'contentInfo' => new ContentInfo(['id' => 57, 'mainLanguageCode' => 'eng-GB'])],
         );
-        (new TagsStorage($gateway, $tagsService, $extraLanguages))->storeFieldData($versionInfo, $field, []);
+        (new TagsStorage($gateway, $tagsService, $extraLanguages))->storeFieldData($versionInfo, $field);
 
         return $field;
     }

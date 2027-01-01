@@ -16,14 +16,14 @@ final class RecordingConnection extends Connection
     /** @var array<int, array{string, array<int|string, mixed>}> */
     public array $statements = [];
 
-    public function executeQuery(string $sql, array $params = [], array $types = [], ?QueryCacheProfile $qcp = null): Result
+    public function executeQuery(string $sql, array $params = [], $types = [], ?QueryCacheProfile $qcp = null): Result
     {
         $this->statements[] = [$sql, $params];
 
         return parent::executeQuery($sql, $params, $types, $qcp);
     }
 
-    public function executeStatement(string $sql, array $params = [], array $types = []): int|string
+    public function executeStatement($sql, array $params = [], array $types = []): int|string
     {
         $this->statements[] = [$sql, $params];
 
