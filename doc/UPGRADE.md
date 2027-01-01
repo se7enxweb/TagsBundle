@@ -22,6 +22,23 @@ Exponential can keep more than 62 languages on a website. What the bundle does w
 
 Nothing changes on a website with up to 62 languages.
 
+The administration of tags with Netgen Admin UI
+-----------------------------------------------
+
+The separate administration at `/tags/admin` looks as before and needs no other bundle. On a website with the Netgen Admin
+UI bundle, it can have the look of that bundle. Choose its page layout in the configuration of the project and clear the
+cache:
+
+```yaml
+netgen_tags:
+    system:
+        default:
+            admin:
+                pagelayout: '@NetgenTags/admin/netgen_admin_ui/pagelayout.html.twig'
+```
+
+In this look there is no tree of tags at the side. The tags in Ibexa Admin UI have their own layout and stay as they are.
+
 Upgrade from 5.0 to 6.0
 -----------------------
 

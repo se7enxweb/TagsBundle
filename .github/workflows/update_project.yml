@@ -57,6 +57,7 @@ jobs:
               echo 'services:'
               echo '    test.tags: { alias: netgen_tags.api.service.tags, public: true }'
               echo '    test.repository: { alias: ibexa.api.repository, public: true }'
+              echo '    test.token_storage: { alias: security.token_storage, public: true }'
           } > config/packages/zz_test.yaml
           composer config -g github-oauth.github.com "${{ github.token }}"
           composer require --no-update se7enxweb/tagsbundle:6.0.3
@@ -83,3 +84,7 @@ jobs:
         run: |
           php bin/console cache:clear
           php ../bundle/.github/scripts/use_tags.php
+
+      - name: The pages of the administration open without another bundle
+        working-directory: project
+        run: php ../bundle/.github/scripts/open_admin.php
