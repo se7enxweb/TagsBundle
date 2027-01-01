@@ -18,6 +18,7 @@ use Netgen\TagsBundle\SPI\Persistence\Tags\SynonymCreateStruct;
 use Netgen\TagsBundle\SPI\Persistence\Tags\UpdateStruct;
 
 use function array_column;
+use function array_filter;
 use function array_keys;
 use function array_map;
 use function array_pop;
@@ -402,8 +403,8 @@ final class DoctrineDatabase extends Gateway
                 Types::INTEGER,
             )->setParameter(
                 'language_mask',
-                $this->languageMaskGenerator->generateLanguageMaskFromLanguageCodes(
-                    array_keys($createStruct->keywords),
+                $this->generateLanguageMask(
+                    $createStruct->keywords,
                     is_bool($createStruct->alwaysAvailable) ? $createStruct->alwaysAvailable : true,
                 ),
                 Types::INTEGER,
@@ -481,8 +482,8 @@ final class DoctrineDatabase extends Gateway
             )
             ->setParameter(
                 'language_mask',
-                $this->languageMaskGenerator->generateLanguageMaskFromLanguageCodes(
-                    array_keys($updateStruct->keywords ?? []),
+                $this->generateLanguageMask(
+                    $updateStruct->keywords ?? [],
                     is_bool($updateStruct->alwaysAvailable) ? $updateStruct->alwaysAvailable : true,
                 ),
                 Types::INTEGER,
@@ -575,8 +576,8 @@ final class DoctrineDatabase extends Gateway
             )
             ->setParameter(
                 'language_mask',
-                $this->languageMaskGenerator->generateLanguageMaskFromLanguageCodes(
-                    array_keys($createStruct->keywords),
+                $this->generateLanguageMask(
+                    $createStruct->keywords,
                     is_bool($createStruct->alwaysAvailable) ? $createStruct->alwaysAvailable : true,
                 ),
                 Types::INTEGER,
@@ -1142,6 +1143,22 @@ final class DoctrineDatabase extends Gateway
             ->addOrderBy('locale', 'ASC');
 
         return $this->extraLanguages->groupByTag($query->executeQuery()->fetchAllAssociative());
+    }
+
+    /**
+     * A language without a bit must not get into the mask, where its id would mean other languages.
+     *
+     * @param array<string, string> $keywords
+     */
+    private function generateLanguageMask(array $keywords, bool $alwaysAvailable): int
+    {
+        return $this->languageMaskGenerator->generateLanguageMaskFromLanguageCodes(
+            array_values(array_filter(
+                array_keys($keywords),
+                fn (string $languageCode): bool => !$this->extraLanguages->isExtra($languageCode),
+            )),
+            $alwaysAvailable,
+        );
     }
 
     /**
