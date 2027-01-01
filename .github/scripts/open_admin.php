@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 use App\Kernel;
 use Ibexa\Core\MVC\Symfony\Security\User;
+use Ibexa\Core\Repository\Values\User\UserReference;
 use Symfony\Component\Dotenv\Dotenv;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Session\Session;
@@ -24,17 +25,24 @@ $kernel->boot();
 $container = $kernel->getContainer();
 $repository = $container->get('test.repository');
 $tags = $container->get('test.tags');
+$repository->getPermissionResolver()->setCurrentUserReference(new UserReference(14));
 $user = $repository->getUserService()->loadUser(14);
-$repository->getPermissionResolver()->setCurrentUserReference($user);
+
+$signIn = static function () use ($kernel, $container, $repository, $user): void {
+    // After a request, this resets the services and with them the user
+    $kernel->boot();
+    $repository->getPermissionResolver()->setCurrentUserReference($user);
+    // The firewall looks at main requests only, so the requests below keep this user
+    $container->get('test.token_storage')->setToken(new UsernamePasswordToken(new User($user, ['ROLE_USER']), 'main', ['ROLE_USER']));
+};
+$signIn();
 
 $create = $tags->newTagCreateStruct(0, 'eng-GB');
 $create->setKeyword(uniqid('Page ', false));
 $tag = $tags->createTag($create);
 
-// The firewall looks at main requests only, so the requests below keep this user
-$container->get('test.token_storage')->setToken(new UsernamePasswordToken(new User($user, ['ROLE_USER']), 'main', ['ROLE_USER']));
 $session = new Session(new MockArraySessionStorage());
-$failed = false;
+$opened = 0;
 
 $pages = [
     'tag' => [
@@ -53,6 +61,7 @@ $pages = [
 
 foreach ($pages as $controller => $routes) {
     foreach ($routes as [$route, $parameters]) {
+        $signIn();
         $request = Request::create($container->get('router')->generate($route, $parameters));
         $request->setSession($session);
 
@@ -68,11 +77,14 @@ foreach ($pages as $controller => $routes) {
             $problem = get_class($e) . ': ' . $e->getMessage();
         }
 
-        $failed = $failed || !$ok;
+        $opened += $ok ? 1 : 0;
         echo $ok ? 'ok ' : 'FAILED ', $route, ' ', $request->getPathInfo(), $ok ? '' : ' ' . $problem, "\n";
     }
 }
 
+$signIn();
 $tags->deleteTag($tag);
 
-exit($failed ? 1 : 0);
+echo $opened, " of 10 pages opened\n";
+
+exit($opened === 10 ? 0 : 1);
