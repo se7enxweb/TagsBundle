@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Netgen\TagsBundle\DependencyInjection\Compiler;
 
-use Ibexa\Bundle\Core\EventListener\ChangeNoticeSubscriber;
 use Netgen\TagsBundle\API\Repository\Events\Tags\AddSynonymEvent;
 use Netgen\TagsBundle\API\Repository\Events\Tags\ConvertToSynonymEvent;
 use Netgen\TagsBundle\API\Repository\Events\Tags\CopySubtreeEvent;
@@ -22,6 +21,9 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
  */
 final class AnnounceChangesPass implements CompilerPassInterface
 {
+    /** As a text, because older cores do not have the class. */
+    private const string LISTENER = 'Ibexa\Bundle\Core\EventListener\ChangeNoticeSubscriber';
+
     private const array CHANGES = [
         AddSynonymEvent::class,
         ConvertToSynonymEvent::class,
@@ -38,11 +40,11 @@ final class AnnounceChangesPass implements CompilerPassInterface
 
     public function process(ContainerBuilder $container): void
     {
-        if (!$container->hasDefinition(ChangeNoticeSubscriber::class)) {
+        if (!$container->hasDefinition(self::LISTENER)) {
             return;
         }
 
-        $listener = $container->getDefinition(ChangeNoticeSubscriber::class);
+        $listener = $container->getDefinition(self::LISTENER);
         foreach (self::CHANGES as $event) {
             $listener->addTag('kernel.event_listener', ['event' => $event, 'method' => 'onChange', 'priority' => self::FIRST]);
         }

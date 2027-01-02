@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Netgen\TagsBundle\Tests\Core\DependencyInjection\Compiler;
 
-use Ibexa\Bundle\Core\EventListener\ChangeNoticeSubscriber;
 use Netgen\TagsBundle\API\Repository\Events\Tags\UpdateTagEvent;
 use Netgen\TagsBundle\DependencyInjection\Compiler\AnnounceChangesPass;
 use PHPUnit\Framework\TestCase;
@@ -21,21 +20,26 @@ use function str_starts_with;
 
 final class AnnounceChangesPassTest extends TestCase
 {
+    /** As a text, because the published core does not have the class yet. */
+    private const string LISTENER = 'Ibexa\Bundle\Core\EventListener\ChangeNoticeSubscriber';
+
     /**
      * @covers \Netgen\TagsBundle\DependencyInjection\Compiler\AnnounceChangesPass::process
      */
     public function testEveryChangeOfTagsIsAnnounced(): void
     {
         $container = $this->getContainer();
-        // Stands in for the listener of the core, which the published core does not have yet
+        // Stands in for the listener of the core
         $container->setDefinition(
-            ChangeNoticeSubscriber::class,
+            self::LISTENER,
             new Definition(ChangeNoticeListenerStub::class)->setPublic(true),
         );
         $container->compile();
 
+        $files = glob(__DIR__ . '/../../../../bundle/API/Repository/Events/Tags/*Event.php');
+        self::assertIsArray($files);
         $events = [];
-        foreach (glob(__DIR__ . '/../../../../bundle/API/Repository/Events/Tags/*Event.php') ?: [] as $file) {
+        foreach ($files as $file) {
             $name = basename($file, '.php');
             if (!str_starts_with($name, 'Before')) {
                 $events[] = 'Netgen\TagsBundle\API\Repository\Events\Tags\\' . $name;
@@ -56,7 +60,7 @@ final class AnnounceChangesPassTest extends TestCase
         self::assertSame($events, $heard);
 
         $dispatcher->dispatch(new stdClass(), UpdateTagEvent::class);
-        $listener = $container->get(ChangeNoticeSubscriber::class);
+        $listener = $container->get(self::LISTENER);
         self::assertInstanceOf(ChangeNoticeListenerStub::class, $listener);
         self::assertSame(1, $listener->changes);
     }

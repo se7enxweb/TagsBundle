@@ -36,6 +36,12 @@ final class ExtraLanguagesFactory
                 throw new LogicException('Nothing is written here.');
             }
 
+            // Asked for by the interface of later cores only
+            public function replaceValue(string $name, string $value): void
+            {
+                throw new LogicException('Nothing is written here.');
+            }
+
             public function getDatabaseId(): string
             {
                 return 'test';
