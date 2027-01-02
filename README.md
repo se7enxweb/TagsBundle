@@ -53,6 +53,14 @@ Update the bundle and the core together. A core after 6.0.0.8 needs version 7.0.
 
     $ composer update se7enxweb/tagsbundle se7enxweb/exponential-platform-dxp-core --with-dependencies
 
+One database with Exponential
+-----------------------------
+
+With `ibexa.shared_database.announce_changes` set to `true`, Exponential is also told about changes of tags: when a tag
+is created, changed, moved, copied, merged, made a synonym or deleted. This needs a core after 6.0.0.8. There is no
+setting of its own. The guide of the core describes what to set in Exponential:
+[Changes made in the platform](https://github.com/se7enxweb/core/blob/6.x/doc/exponential-settings.md#changes-made-in-the-platform).
+
 Unit tests
 ----------
 
