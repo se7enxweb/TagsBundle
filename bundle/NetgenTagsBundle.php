@@ -15,6 +15,7 @@ final class NetgenTagsBundle extends Bundle
     {
         $container->addCompilerPass(new Compiler\TagViewBuilderPass());
         $container->addCompilerPass(new Compiler\DefaultStorageEnginePass());
+        $container->addCompilerPass(new Compiler\AnnounceChangesPass());
 
         /** @var \Ibexa\Bundle\Core\DependencyInjection\IbexaCoreExtension $ibexaCoreExtension */
         $ibexaCoreExtension = $container->getExtension('ibexa');
